@@ -13,7 +13,9 @@ db = json.loads((DB if DB.exists() else SEED).read_text())
 
 def save():
     DB.parent.mkdir(exist_ok=True)
-    DB.write_text(json.dumps(db, indent=2, ensure_ascii=False))
+    tmp = DB.with_suffix(".tmp")
+    tmp.write_text(json.dumps(db, indent=2, ensure_ascii=False))
+    tmp.replace(DB)  # atomic swap: a crash mid-write can't leave a half-written db.json
 
 
 def reset():
@@ -43,7 +45,7 @@ RIDER_TOOLS = [{"function_declarations": [
         "parameters": {"type": "OBJECT", "properties": {
             "order_id": {"type": "STRING", "description": "Order number, e.g. 4821. Omit for the next order."},
         }},
-        "behavior": "BLOCKING",  # gemini-4-live defaults to NON_BLOCKING; we never want it to talk before the data arrives
+        "behavior": "BLOCKING",  # never let the model talk before the data arrives
     },
 ]}]
 
@@ -51,11 +53,11 @@ HANDLERS = {"get_order": get_order}
 
 
 def run(name, args):
-    """Run a tool call from the model. Arguments come from the model, so bad ones become an error result."""
+    """Run a tool call from the model. Any failure becomes an error result, so one bad call can't end the voice session."""
     fn = HANDLERS.get(name)
     if not fn:
         return {"error": f"unknown tool {name}"}
     try:
         return fn(**(args or {}))
-    except TypeError as e:
-        return {"error": f"bad arguments: {e}"}
+    except Exception as e:
+        return {"error": f"{name} failed: {e!r}"}

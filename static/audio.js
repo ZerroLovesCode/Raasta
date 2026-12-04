@@ -55,22 +55,29 @@ async function startVoice(path, on) {
     if (ev.type === "turn_complete") newTurn = true;
     on.event?.(ev);
   };
-  ws.onclose = () => on.event?.({ type: "closed" });
+  // Every way the call ends (tap, server error, session limit) goes through onclose: release mic + speakers once.
+  let stream, mic;
+  function release() { stream?.getTracks().forEach((t) => t.stop()); mic?.close(); out.close(); }
+  ws.onclose = () => { release(); on.event?.({ type: "closed" }); };
 
   // Mic: browser echo cancellation + noise suppression are the first defence against traffic noise.
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-  });
-  const mic = new AudioContext();
-  await mic.audioWorklet.addModule("/static/mic-worklet.js");
-  const node = new AudioWorkletNode(mic, "mic", { numberOfOutputs: 0 });
-  mic.createMediaStreamSource(stream).connect(node);
-  node.port.onmessage = ({ data }) => {
-    onMicChunk(data.rms);
-    if (ws.readyState === WebSocket.OPEN) ws.send(data.pcm);
-  };
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+    });
+    mic = new AudioContext();
+    await mic.audioWorklet.addModule("/static/mic-worklet.js");
+    const node = new AudioWorkletNode(mic, "mic", { numberOfOutputs: 0 });
+    mic.createMediaStreamSource(stream).connect(node);
+    node.port.onmessage = ({ data }) => {
+      onMicChunk(data.rms);
+      if (ws.readyState === WebSocket.OPEN) ws.send(data.pcm);
+    };
+  } catch (e) {
+    // Mic refused or failed: close the socket so the server ends its Gemini session; keep the caller's error message.
+    ws.onclose = null; ws.close(); release();
+    throw e;
+  }
 
-  return {
-    stop() { ws.close(); stream.getTracks().forEach((t) => t.stop()); mic.close(); out.close(); },
-  };
+  return { stop() { ws.close(); } };
 }

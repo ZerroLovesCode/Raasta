@@ -14,8 +14,8 @@ import prompts
 import tools
 
 log = logging.getLogger("uvicorn.error")
-MODEL = os.environ.get("LIVE_MODEL", "gemini-4-live")
-client = genai.Client(http_options={"api_version": "v1beta"})  # reads GEMINI_API_KEY from the environment
+MODEL = os.environ.get("LIVE_MODEL", "gemini-3.8-live")
+client = genai.Client()  # Vertex AI via ADC: reads GOOGLE_GENAI_USE_VERTEXAI / _CLOUD_PROJECT / _CLOUD_LOCATION
 
 app = FastAPI()
 app.mount("/static", StaticFiles(directory="static"), name="static")

@@ -5,10 +5,10 @@ The submission deadline is 6 Dec, two days from now. The project folder holds on
 1. **`PLAN.md`** in the repo: the architecture and build plan below, copied in close to verbatim.
 2. **Step 1 built and running**: the `/rider` page with the Hindi voice loop, the `get_order` tool and per-turn latency.
 
-Your choices: an AI Studio API key; no Gemini Enterprise access, so approvals live on `/ops` and Gemini Enterprise is presented as the production design; the customer side runs on a phone through a cloudflared HTTPS tunnel.
+Your choices: Vertex AI with Application Default Credentials (no API key; project `<project-id>`, `us-central1`); no Gemini Enterprise access, so approvals live on `/ops` and Gemini Enterprise is presented as the production design; the customer side runs on a phone through a cloudflared HTTPS tunnel.
 
 ## Facts from the current Live API docs (aistudio.google.com/docs/live-api, read 4 Dec 2026)
-- **Model:** `gemini-4-live`. It supports sync and async function calling at default thinking. Leave thinking unset (minimal) for the lowest latency.
+- **Model:** `gemini-4-live` is AI Studio only. On Vertex `us-central1` we use **`gemini-3.8-live`** (smoke-tested 5 Dec: `hi`, the VAD settings and `BLOCKING` are accepted; Hindi reply after a `get_order` call, about 1.3–1.5 s from a text prompt to the first audio). Fallback: `LIVE_MODEL=gemini-live-2.5-flash-native-audio`, which passes the same test. Leave thinking unset for the lowest latency.
 - **Audio in:** raw 16-bit little-endian PCM, mono, sent as `audio/pcm;rate=16000`. **Audio out:** 16-bit PCM at 24 kHz.
 - **SDK:** `from google import genai`, then `client.aio.live.connect(model, config)`.
   - Send audio with `send_realtime_input(audio=types.Blob(...))`.
@@ -16,8 +16,8 @@ Your choices: an AI Studio API key; no Gemini Enterprise access, so approvals li
   - Answer tool calls with `send_tool_response(function_responses=[...])`.
 - **Barge-in:** the server's voice activity detection (VAD) cancels the reply and sends `server_content.interrupted=True`. The client must stop playback and clear its audio queue.
 - **VAD tuning:** `silence_duration_ms` should be 500–800 ms (the default is about 800). `prefix_padding_ms` must stay above 0.
-- **Tools:** on `gemini-4-live` they default to `NON_BLOCKING`. We declare `behavior: "BLOCKING"` so the agent never talks before the data comes back.
-- **Language:** `speech_config.language_code` takes `hi` or `kn` on gemini-4-live. The model can also switch language mid-session when the system prompt allows it.
+- **Tools:** we declare `behavior: "BLOCKING"` so the agent never talks before the data comes back.
+- **Language:** `speech_config.language_code` takes `hi` (confirmed on Vertex); `kn` is still to be checked in step 2. The model can also switch language mid-session when the system prompt allows it.
 - **Transcripts:** `input_audio_transcription: {}` and `output_audio_transcription: {}`.
 - **Limits:** a session can carry 15 minutes of audio, and a connection lasts about 10 minutes before a GoAway. Demo calls are under 2 minutes, so we skip session resumption.
 
@@ -98,7 +98,7 @@ Why injection rather than tool chaining: `send_client_content` with `turn_comple
 ## Files
 ```
 pyproject.toml            # uv: fastapi, uvicorn[standard], google-genai; dev: pytest
-.env.example / .env       # GEMINI_API_KEY, LIVE_MODEL=gemini-4-live
+.env.example / .env       # GOOGLE_GENAI_USE_VERTEXAI, GOOGLE_CLOUD_PROJECT, GOOGLE_CLOUD_LOCATION, LIVE_MODEL
 .gitignore                # .env, data/, .venv
 app.py                    # routes, /ws/rider, /ws/customer, bridge loops, relay, /api/*
 tools.py                  # JSON store + tool declarations + implementations + rule filter
@@ -115,7 +115,7 @@ Run with `uv run --env-file .env uvicorn app:app --reload`. uv loads the env fil
 - **Step 0 (4 Dec, 10 min).**
   - `uv init`, then `uv add fastapi "uvicorn[standard]" google-genai`, then `uv add --dev pytest`.
   - Create `.env`.
-  - Smoke test: list the models and confirm `gemini-4-live` is available to your key.
+  - Smoke test: list the models and confirm the Live model is available (done 5 Dec: `gemini-3.8-live` on Vertex).
 - **Step 1 (4–5 Dec): `/rider` Hindi loop, `get_order`, latency.** This is what gets built now.
   - `/ws/rider` bridge:
     - connects to Gemini with `response_modalities=["AUDIO"]`, `speech_config.language_code="hi"`, the VAD settings above, both transcriptions, and the `get_order` declaration (`behavior: BLOCKING`);
@@ -149,7 +149,7 @@ Run with `uv run --env-file .env uvicorn app:app --reload`. uv loads the env fil
 **Cut first if behind:** spoken language choice (keep the buttons), `relay_to_customer`, model ms, metrics file, insights, Cloud Run.
 
 ## Running it
-1. `cp .env.example .env` and paste your AI Studio key into it.
+1. `cp .env.example .env` and set your GCP project. Credentials come from `gcloud auth application-default login`.
 2. `uv run --env-file .env uvicorn app:app --reload`
 3. Open http://localhost:8000/rider in Chrome.
 
@@ -163,5 +163,5 @@ Run with `uv run --env-file .env uvicorn app:app --reload`. uv loads the env fil
 5. Ask 5–6 more turns and check that each one gets its own latency value. Note the typical numbers in PLAN.md.
 
 ## Risks
-- The `gemini-4-live` name and the exact SDK fields (`behavior`, the sensitivity enums) were taken from the docs. The step 0 smoke test confirms them before anything else is built.
+- The model name and the SDK fields (`behavior`, the sensitivity enums) were confirmed on Vertex by the step 0 smoke test (5 Dec). Mic-based turn-taking and barge-in still need a test in a browser.
 - On Linux, Chromium's echo cancellation is unreliable with laptop speakers. Use earphones.
