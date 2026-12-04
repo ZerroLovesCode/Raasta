@@ -1,0 +1,15 @@
+{
+  "rider": {"name": "Ramesh", "language": "hi"},
+  "addresses": {
+    "A": {"text": "Flat 3B, Lakeview Apartments, 5th Cross, HSR Layout Sector 2, Bengaluru", "note": null}
+  },
+  "orders": [
+    {"id": "4821", "address_id": "A", "customer": "Priya", "customer_language": null,
+     "payment": "prepaid", "cod_amount": 0, "flags": [], "distance_km": 1.2, "status": "out_for_delivery", "note": null},
+    {"id": "4835", "address_id": "A", "customer": "Priya", "customer_language": null,
+     "payment": "COD", "cod_amount": 1240, "flags": [], "distance_km": 0.8, "status": "out_for_delivery", "note": null}
+  ],
+  "attempts": [],
+  "approvals": [],
+  "messages": []
+}

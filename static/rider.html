@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raasta · Rider</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f1f3f6; margin: 0; color: #1b1f24; }
+  main { max-width: 420px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+  h1 { font-size: 18px; margin: 0; color: #7a1f2b; }
+  .card { background: #fff; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 3px #0001; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #667; margin: 0 0 6px; }
+  #order .id { font-size: 20px; font-weight: 700; }
+  #note { background: #e8f5ec; }
+  .mic { display: flex; align-items: center; gap: 14px; }
+  #start { width: 72px; height: 72px; border-radius: 50%; border: 0; background: #1a73e8; color: #fff;
+           font-size: 30px; cursor: pointer; flex: none; }
+  #start.on { background: #d93025; animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 10px #d9302522; } }
+  #status { font-weight: 600; }
+  #latency { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #latency.slow { color: #c5221f; } #latency.ok { color: #188038; }
+  #history { color: #667; font-size: 13px; font-variant-numeric: tabular-nums; }
+  #log { max-height: 260px; overflow-y: auto; font-size: 14px; display: grid; gap: 4px; }
+  #log .user { color: #7a1f2b; } #log .agent { color: #1a56b0; }
+  #log .sys { color: #888; font-size: 12px; font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Raasta · Rider</h1>
+
+  <section class="card mic">
+    <button id="start" aria-label="Start listening">🎙</button>
+    <div>
+      <div id="status">Tap once to start your shift</div>
+      <div><span id="latency">—</span> <span id="history"></span></div>
+    </div>
+  </section>
+
+  <section class="card" id="order"><h2>Current order</h2><div id="orderBody">Loading…</div></section>
+  <section class="card" id="note"><h2>Delivery note</h2><div id="noteBody">No saved note for this address yet.</div></section>
+  <section class="card"><h2>Conversation</h2><div id="log" aria-live="polite"></div></section>
+</main>
+
+<script src="/static/audio.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const latencies = [];
+let voice = null, lastRole = null, lastLine = null;
+
+function renderOrder(o) {
+  if (!o || o.error) { $("orderBody").textContent = o?.error || "No order"; return; }
+  const pay = o.payment === "COD" ? `COD ₹${o.cod_amount.toLocaleString("en-IN")}` : "Prepaid";
+  $("orderBody").innerHTML = `<div class="id">Order #${o.id}</div>
+    <div>${o.distance_km} km · ${pay} · ${o.status.replaceAll("_", " ")}</div>
+    <div style="color:#667">${o.address}</div>`;
+  if (o.saved_note) $("noteBody").textContent = typeof o.saved_note === "string" ? o.saved_note : JSON.stringify(o.saved_note);
+}
+
+function addLine(role, text) {
+  // Transcripts arrive in fragments: keep appending to the current line until the speaker changes.
+  if (role === lastRole && role !== "sys") { lastLine.textContent += text; }
+  else {
+    lastLine = document.createElement("div");
+    lastLine.className = role;
+    lastLine.textContent = (role === "user" ? "You: " : role === "agent" ? "Raasta: " : "") + text;
+    $("log").append(lastLine);
+    lastRole = role;
+  }
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+function showLatency(ms) {
+  latencies.push(ms);
+  $("latency").textContent = `⏱ ${ms} ms`;
+  $("latency").className = ms < 1000 ? "ok" : "slow";
+  const avg = Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length);
+  $("history").textContent = `avg ${avg} · last: ${latencies.slice(-6).join(", ")}`;
+}
+
+function onEvent(ev) {
+  if (ev.type === "ready") $("status").textContent = "Listening… (Hindi)";
+  else if (ev.type === "transcript") addLine(ev.role, ev.text);
+  else if (ev.type === "tool") { addLine("sys", `⚙ ${ev.name}(${JSON.stringify(ev.args || {})})`); if (ev.name === "get_order") renderOrder(ev.result); }
+  else if (ev.type === "interrupted") addLine("sys", "✋ interrupted");
+  else if (ev.type === "error") { $("status").textContent = "Error: " + ev.message; }
+  else if (ev.type === "closed") { $("status").textContent = "Disconnected. Tap to restart."; $("start").classList.remove("on"); voice = null; }
+  if (ev.type === "turn_complete" || ev.type === "interrupted") lastRole = null;
+}
+
+$("start").onclick = async () => {
+  if (voice) { voice.stop(); return; }
+  $("status").textContent = "Connecting…";
+  try {
+    voice = await startVoice("/ws/rider", { event: onEvent, latency: showLatency });
+    $("start").classList.add("on");
+  } catch (e) { $("status").textContent = "Could not start: " + e.message; }
+};
+
+fetch("/api/state").then((r) => r.json()).then((s) => renderOrder(s.next));
+</script>
+</body>
+</html>
