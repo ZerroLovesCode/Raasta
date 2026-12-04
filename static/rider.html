@@ -55,7 +55,10 @@ function renderOrder(o) {
   $("orderBody").innerHTML = `<div class="id">Order #${o.id}</div>
     <div>${o.distance_km} km · ${pay} · ${o.status.replaceAll("_", " ")}</div>
     <div style="color:#667">${o.address}</div>`;
-  if (o.saved_note) $("noteBody").textContent = typeof o.saved_note === "string" ? o.saved_note : JSON.stringify(o.saved_note);
+  const n = o.saved_note;
+  $("noteBody").textContent = n
+    ? [n.gate, n.landmark, n.floor, n.if_no_answer && `if no answer: ${n.if_no_answer}`].filter(Boolean).join(" · ")
+    : "No saved note for this address yet.";
 }
 
 function addLine(role, text) {
@@ -82,10 +85,14 @@ function showLatency(ms) {
 function onEvent(ev) {
   if (ev.type === "ready") $("status").textContent = "Listening… (Hindi)";
   else if (ev.type === "transcript") addLine(ev.role, ev.text);
-  else if (ev.type === "tool") { addLine("sys", `⚙ ${ev.name}(${JSON.stringify(ev.args || {})})`); if (ev.name === "get_order") renderOrder(ev.result); }
+  else if (ev.type === "tool") { addLine("sys", `⚙ ${ev.name}(${JSON.stringify(ev.args || {})})`); if (ev.result?.id) renderOrder(ev.result); }
+  else if (ev.type === "order") { addLine("sys", "📞 customer answered, note saved"); renderOrder(ev.order); }
   else if (ev.type === "interrupted") addLine("sys", "✋ interrupted");
-  else if (ev.type === "error") { $("status").textContent = "Error: " + ev.message; }
-  else if (ev.type === "closed") { $("status").textContent = "Disconnected. Tap to restart."; $("start").classList.remove("on"); voice = null; }
+  else if (ev.type === "error") { $("status").textContent = `Error: ${ev.message}. Tap to restart.`; }
+  else if (ev.type === "closed") {
+    if (!$("status").textContent.startsWith("Error")) $("status").textContent = "Disconnected. Tap to restart."; // keep the error visible
+    $("start").classList.remove("on"); voice = null;
+  }
   if (ev.type === "turn_complete" || ev.type === "interrupted") lastRole = null;
 }
 

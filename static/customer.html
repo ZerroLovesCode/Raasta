@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raasta · Customer phone</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f1f3f6; margin: 0; color: #1b1f24; }
+  main { max-width: 420px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+  h1 { font-size: 18px; margin: 0; color: #1a56b0; }
+  .card { background: #fff; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 3px #0001; display: grid; gap: 12px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #667; margin: 0; }
+  #status { font-weight: 600; font-size: 17px; }
+  button { font: inherit; border: 0; border-radius: 12px; padding: 14px; cursor: pointer; }
+  #answer { background: #188038; color: #fff; font-size: 20px; animation: ring 1s infinite; }
+  @keyframes ring { 50% { box-shadow: 0 0 0 10px #18803822; } }
+  #keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  #keypad button { background: #e8eaed; font-size: 18px; }
+  #keypad button b { display: block; font-size: 26px; }
+  #hangup, #decline { background: #d93025; color: #fff; }
+  #ringing { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
+  .wa { background: #dcf8c6; border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+  .wa small { display: block; color: #667; }
+  #log { max-height: 320px; overflow-y: auto; font-size: 15px; display: grid; gap: 4px; }
+  #log .user { color: #7a1f2b; } #log .agent { color: #1a56b0; }
+  #log .sys { color: #888; font-size: 12px; font-family: ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Customer phone</h1>
+  <section class="card">
+    <div id="status" aria-live="polite">Waiting for a call…</div>
+    <div id="ringing" hidden><button id="answer">📞 Answer</button><button id="decline">Decline</button></div>
+    <div id="keypad" hidden>
+      <button data-digit="1"><b>1</b>English</button>
+      <button data-digit="2"><b>2</b>ಕನ್ನಡ</button>
+      <button data-digit="3"><b>3</b>हिंदी</button>
+    </div>
+    <button id="hangup" hidden>Hang up</button>
+  </section>
+  <section class="card"><h2>Call</h2><div id="log" aria-live="polite"></div></section>
+  <section class="card" id="waCard" hidden><h2>WhatsApp</h2><div id="wa"></div></section>
+</main>
+
+<script src="/static/audio.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let voice = null, inCall = false, lastRole = null, lastLine = null;
+
+function addLine(role, text) {
+  // Transcripts arrive in fragments: keep appending to the current line until the speaker changes.
+  if (role === lastRole && role !== "sys") { lastLine.textContent += text; }
+  else {
+    lastLine = document.createElement("div");
+    lastLine.className = role;
+    lastLine.textContent = (role === "user" ? "You: " : role === "agent" ? "Raasta: " : "") + text;
+    $("log").append(lastLine);
+    lastRole = role;
+  }
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+function onEvent(ev) {
+  if (ev.type === "ready") { $("status").textContent = "On call with Raasta"; $("keypad").hidden = $("hangup").hidden = false; }
+  else if (ev.type === "transcript") addLine(ev.role, ev.text);
+  else if (ev.type === "tool" && ev.name === "save_delivery_note") addLine("sys", "✓ delivery note saved");
+  else if (ev.type === "interrupted") addLine("sys", "✋ interrupted");
+  else if (ev.type === "error") $("status").textContent = "Error: " + ev.message;
+  else if (ev.type === "closed") {
+    if (!$("status").textContent.startsWith("Error")) $("status").textContent = "Call ended";
+    $("keypad").hidden = $("hangup").hidden = true;
+    voice = null; inCall = false;
+  }
+  if (ev.type === "turn_complete" || ev.type === "interrupted") lastRole = null;
+}
+
+$("answer").onclick = async () => {
+  inCall = true; $("ringing").hidden = true; $("status").textContent = "Connecting…"; $("log").replaceChildren();
+  try { voice = await startVoice("/ws/customer", { event: onEvent }); }
+  catch (e) { $("status").textContent = "Could not answer: " + e.message; inCall = false; }
+};
+$("hangup").onclick = () => voice?.stop();
+$("decline").onclick = () => { $("ringing").hidden = true; $("status").textContent = "Missed call"; fetch("/api/decline", { method: "POST" }); };
+$("keypad").onclick = (e) => {
+  const digit = e.target.closest("button")?.dataset.digit;
+  if (digit) { voice?.send({ type: "key", digit }); addLine("sys", `pressed ${digit}`); }
+};
+
+// shortcut: polls for an incoming call every second; switch to a server push if the ring delay shows in the demo.
+setInterval(async () => {
+  if (inCall) return;
+  const { call, messages } = await (await fetch("/api/state")).json();
+  const ringing = call?.status === "ringing";
+  $("ringing").hidden = !ringing;
+  if (ringing) $("status").textContent = `📞 Incoming call · Raasta · order #${call.order_id}`;
+  else if ($("status").textContent.startsWith("📞")) $("status").textContent = "Missed call";
+  $("waCard").hidden = !messages.length;
+  $("wa").replaceChildren(...messages.map((m) => {
+    const d = document.createElement("div");
+    d.className = "wa"; d.textContent = m.text;
+    d.append(Object.assign(document.createElement("small"), { textContent: `Raasta · ${m.at.slice(11, 16)}` }));
+    return d;
+  }));
+}, 1000);
+</script>
+</body>
+</html>

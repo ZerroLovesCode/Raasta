@@ -79,5 +79,8 @@ async function startVoice(path, on) {
     throw e;
   }
 
-  return { stop() { ws.close(); } };
+  return {
+    stop() { ws.close(); },
+    send(event) { ws.send(JSON.stringify(event)); }, // JSON control events, e.g. the customer's keypad press
+  };
 }

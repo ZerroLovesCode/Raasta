@@ -3,6 +3,7 @@ import asyncio
 import json
 import logging
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, WebSocket
 from fastapi.responses import FileResponse
@@ -19,6 +20,11 @@ client = genai.Client()  # Vertex AI via ADC: reads GOOGLE_GENAI_USE_VERTEXAI / 
 
 app = FastAPI()
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
+KEYS = {"1": "English", "2": "Kannada", "3": "Hindi"}  # the customer's language menu
+RING_S, RETRY_S = 15, 10  # no answer after 15 s -> WhatsApp -> retry after 10 s (about 2 min in production)
+rider = {}  # the rider's open browser socket + Live session, so customer updates can be relayed into it
+watcher = None  # the running no-answer timer for the current call
 
 
 def live_config(system_prompt, tool_decls, language=None):
@@ -40,7 +46,68 @@ def live_config(system_prompt, tool_decls, language=None):
     )
 
 
-async def bridge(ws: WebSocket, session):
+async def say(session, text):
+    """Inject a text turn (a key press, a call event, a customer update); the model answers it right away."""
+    await session.send_client_content(turns=types.Content(role="user", parts=[types.Part(text=text)]))
+
+
+async def tell_rider(text, order=None):
+    """Inject a server event into the rider's session (and refresh the order card). No-op if the rider is offline."""
+    if not rider:
+        return
+    try:
+        if order:
+            await rider["ws"].send_json({"type": "order", "order": order})
+        await say(rider["session"], text)
+    except Exception:
+        log.exception("telling the rider failed")  # never let the rider side break the caller (customer call, /ops)
+
+
+async def relay_to_rider():
+    """Hand the customer's saved note to the rider's session, which speaks it as one Hindi line."""
+    order = tools.get_order(tools.call["order_id"])
+    await tell_rider(f"[CUSTOMER UPDATE] {order['customer']} answered the call for order #{order['id']}. "
+                     f"Note: {json.dumps(order['note'])}. Tell the rider in ONE short Hindi line.", order)
+
+
+async def watch_call():
+    """Fleet rule 4 for a ringing call: no answer (or Decline) -> mock WhatsApp -> one retry -> customer unreachable."""
+    order_id = tools.call["order_id"]
+    for attempt in (1, 2):
+        for _ in range(RING_S * 2):
+            if tools.call.get("status") != "ringing":
+                break
+            await asyncio.sleep(0.5)
+        if tools.call.get("order_id") != order_id or tools.call.get("status") in ("connected", "ended"):
+            return  # answered, or the demo was reset
+        if attempt == 1:  # still ringing, or declined
+            tools.call["status"] = "waiting"
+            tools.send_message(order_id)
+            await tell_rider(f"[CALL UPDATE] No answer for order #{order_id}. WhatsApp sent; calling again in "
+                             f"{RETRY_S} seconds. Tell the rider in ONE short Hindi line, mentioning the WhatsApp.")
+            await asyncio.sleep(RETRY_S)
+            if tools.call.get("order_id") != order_id:
+                return
+            tools.call["status"] = "ringing"
+    tools.call["status"] = "unreachable"
+    await tell_rider(f"[CALL UPDATE] Customer unreachable for order #{order_id}: no answer after a WhatsApp and one "
+                     f"retry. Check the fleet rules, then ask the supervisor.")
+
+
+async def after_tool(name, result):
+    """Server-side follow-ups to a tool call: relay a saved note, or start the no-answer timer for a new call."""
+    global watcher
+    if "error" in result:
+        return
+    if name == "save_delivery_note":
+        await relay_to_rider()
+    elif name == "call_customer":
+        if watcher:
+            watcher.cancel()  # a new call replaces the old timer
+        watcher = asyncio.create_task(watch_call())
+
+
+async def bridge(ws: WebSocket, session, muted=lambda: False):
     """Pump audio both ways between one browser and one Live session until either side closes."""
 
     async def browser_to_gemini():
@@ -49,23 +116,27 @@ async def bridge(ws: WebSocket, session):
             if msg["type"] == "websocket.disconnect":
                 return
             if msg.get("bytes"):
-                await session.send_realtime_input(
-                    audio=types.Blob(data=msg["bytes"], mime_type="audio/pcm;rate=16000"))
+                if not muted():
+                    await session.send_realtime_input(
+                        audio=types.Blob(data=msg["bytes"], mime_type="audio/pcm;rate=16000"))
             elif msg.get("text"):
                 event = json.loads(msg["text"])
                 if event.get("type") == "latency":
                     log.info("turn latency %s ms", event.get("ms"))
+                elif event.get("type") == "key" and event.get("digit") in KEYS:
+                    await say(session, f"[KEY {event['digit']} = {KEYS[event['digit']]}]")
 
     async def gemini_to_browser():
         while True:  # receive() ends after each turn_complete, so keep re-entering it
             async for resp in session.receive():
                 if resp.tool_call:
-                    replies = []
-                    for fc in resp.tool_call.function_calls:
-                        result = tools.run(fc.name, fc.args)
+                    calls = [(fc, tools.run(fc.name, fc.args)) for fc in resp.tool_call.function_calls]
+                    for fc, result in calls:
                         await ws.send_json({"type": "tool", "name": fc.name, "args": fc.args, "result": result})
-                        replies.append(types.FunctionResponse(id=fc.id, name=fc.name, response=result))
-                    await session.send_tool_response(function_responses=replies)
+                    await session.send_tool_response(function_responses=[
+                        types.FunctionResponse(id=fc.id, name=fc.name, response=result) for fc, result in calls])
+                    for fc, result in calls:
+                        await after_tool(fc.name, result)
                 sc = resp.server_content
                 if not sc:
                     continue
@@ -93,16 +164,15 @@ async def bridge(ws: WebSocket, session):
             raise t.exception()
 
 
-@app.websocket("/ws/rider")
-async def rider_ws(ws: WebSocket):
-    await ws.accept()
+@asynccontextmanager
+async def live_session(ws: WebSocket, config):
+    """Open a Live session for this browser. Any failure is logged and shown to the browser, then the socket closes."""
     try:
-        config = live_config(prompts.RIDER_PROMPT, tools.RIDER_TOOLS, tools.db["rider"]["language"])
         async with client.aio.live.connect(model=MODEL, config=config) as session:
             await ws.send_json({"type": "ready", "model": MODEL})
-            await bridge(ws, session)
+            yield session
     except Exception as e:
-        log.exception("rider session failed")
+        log.exception("live session failed")
         try:
             await ws.send_json({"type": "error", "message": str(e)})
             await ws.close()
@@ -110,14 +180,72 @@ async def rider_ws(ws: WebSocket):
             pass  # browser already gone
 
 
+@app.websocket("/ws/rider")
+async def rider_ws(ws: WebSocket):
+    await ws.accept()
+    config = live_config(prompts.RIDER_PROMPT, tools.RIDER_TOOLS, tools.db["rider"]["language"])
+    try:
+        async with live_session(ws, config) as session:
+            rider.update(ws=ws, session=session)
+            # The copilot stops listening to the rider while the customer is on the line (also stops two local
+            # test tabs sharing one mic from talking to each other).
+            await bridge(ws, session, muted=lambda: tools.call.get("status") == "connected")
+    finally:
+        rider.clear()
+
+
+@app.websocket("/ws/customer")
+async def customer_ws(ws: WebSocket):
+    """The customer's phone answering the ringing call: a second Live session with no fixed language."""
+    await ws.accept()
+    if tools.call.get("status") != "ringing":
+        await ws.send_json({"type": "error", "message": "No incoming call"})
+        await ws.close()
+        return
+    tools.call["status"] = "connected"
+    config = live_config(prompts.CUSTOMER_PROMPT.format(**tools.get_order(tools.call["order_id"])), tools.CUSTOMER_TOOLS)
+    try:
+        async with live_session(ws, config) as session:
+            await say(session, "[CALL CONNECTED]")
+            await bridge(ws, session)
+    finally:
+        tools.call["status"] = "ended"
+
+
 @app.get("/rider")
 def rider_page():
     return FileResponse("static/rider.html")
 
 
+@app.get("/customer")
+def customer_page():
+    return FileResponse("static/customer.html")
+
+
+@app.get("/ops")
+def ops_page():
+    return FileResponse("static/ops.html")
+
+
+@app.post("/api/decline")
+def decline():
+    if tools.call.get("status") == "ringing":
+        tools.call["status"] = "declined"  # watch_call treats it like no answer
+    return tools.call
+
+
+@app.post("/api/approve")
+async def approve(body: dict):
+    """The supervisor's decision from /ops, injected into the rider's session so it acts and tells the rider."""
+    result = tools.decide(body.get("approval_id"), body.get("option"))
+    if "error" not in result:
+        await tell_rider(f"[SUPERVISOR] Decision for order #{result['order_id']}: {result['decision']}.")
+    return result
+
+
 @app.get("/api/state")
 def state():
-    return {**tools.db, "next": tools.get_order()}
+    return {**tools.db, "next": tools.get_order(), "call": tools.call}
 
 
 @app.post("/api/reset")
