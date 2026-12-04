@@ -20,6 +20,7 @@
   td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
   th { color: #667; font-weight: 600; font-size: 12px; }
   .empty { color: #888; font-size: 14px; }
+  .error { color: #c5221f; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -28,7 +29,7 @@
     <h1>Raasta · Supervisor</h1>
     <div class="sub">Exception approvals. In production these requests go to the supervisor in Gemini Enterprise.</div>
   </div>
-  <section class="card"><h2>Approvals</h2><div id="approvals" aria-live="polite"></div></section>
+  <section class="card"><h2>Approvals</h2><div id="opsError" class="error" role="alert"></div><div id="approvals" aria-live="polite"></div></section>
   <section class="card"><h2>Orders</h2><div class="table" id="orders"></div></section>
   <section class="card"><h2>Failed attempts</h2><div class="table" id="attempts"></div></section>
   <section class="card"><h2>Messages sent</h2><div class="table" id="messages"></div></section>
@@ -76,8 +77,10 @@ $("approvals").onclick = async (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   b.disabled = true;
-  await fetch("/api/approve", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ approval_id: b.dataset.id, option: b.dataset.opt }) });
+  const r = await (await fetch("/api/approve", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ approval_id: b.dataset.id, option: b.dataset.opt }) })).json();
+  $("opsError").textContent = r.error || "";
+  if (r.error) b.disabled = false; // let the supervisor retry; on success the card redraws without buttons
   refresh();
 };
 

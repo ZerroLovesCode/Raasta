@@ -53,11 +53,16 @@ async function startVoice(path, on) {
     const ev = JSON.parse(data);
     if (ev.type === "interrupted") { flush(); newTurn = true; }
     if (ev.type === "turn_complete") newTurn = true;
+    if (ev.type === "server_turn") lastSpeech = 0; // next reply answers the server, not the user: skip its latency
     on.event?.(ev);
   };
   // Every way the call ends (tap, server error, session limit) goes through onclose: release mic + speakers once.
   let stream, mic;
-  function release() { stream?.getTracks().forEach((t) => t.stop()); mic?.close(); out.close(); }
+  function release() { // safe to call twice
+    stream?.getTracks().forEach((t) => t.stop());
+    if (mic && mic.state !== "closed") mic.close();
+    if (out.state !== "closed") out.close();
+  }
   ws.onclose = () => { release(); on.event?.({ type: "closed" }); };
 
   // Mic: browser echo cancellation + noise suppression are the first defence against traffic noise.
@@ -65,6 +70,8 @@ async function startVoice(path, on) {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
     });
+    // The server may have closed the socket while the mic was starting (e.g. Answer tapped as the ring stopped).
+    if (ws.readyState !== WebSocket.OPEN) throw new Error("connection closed before the mic started");
     mic = new AudioContext();
     await mic.audioWorklet.addModule("/static/mic-worklet.js");
     const node = new AudioWorkletNode(mic, "mic", { numberOfOutputs: 0 });

@@ -144,7 +144,10 @@ Run with `uv run --env-file .env uvicorn app:app --reload`. uv loads the env fil
   - Add a "Reset demo" button.
   - Show the latency average and phone touches = 0 on screen.
   - Record the 1–2 minute video following the CLAUDE.md script.
-  - Optional for Demo Day (18–19 Dec): deploy to Cloud Run.
+  - Cloud Run (next step; decided 5 Dec): reviewers need a public link, so **no IAP**.
+    - A secret token from an env var, required as a query parameter on the page routes, both WebSockets and every `/api` endpoint.
+    - `--timeout=3600` (WebSockets are cut at the 5 min default), `--max-instances=1` (call state and the rider session live in one process's memory), `--min-instances=1` (scaling to zero wipes `data/db.json`).
+    - A service account with only the Vertex AI User role.
 
 **Cut first if behind:** spoken language choice (keep the buttons), `relay_to_customer`, model ms, metrics file, insights, Cloud Run.
 

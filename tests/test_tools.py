@@ -1,12 +1,4 @@
-import pytest
-
 import tools
-
-
-@pytest.fixture(autouse=True)
-def fresh_db(tmp_path, monkeypatch):
-    monkeypatch.setattr(tools, "DB", tmp_path / "db.json")
-    tools.reset()
 
 
 def test_next_order_is_first_pending():

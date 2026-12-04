@@ -58,6 +58,7 @@ async def tell_rider(text, order=None):
     try:
         if order:
             await rider["ws"].send_json({"type": "order", "order": order})
+        await rider["ws"].send_json({"type": "server_turn"})  # the reply isn't to the rider: don't time it as latency
         await say(rider["session"], text)
     except Exception:
         log.exception("telling the rider failed")  # never let the rider side break the caller (customer call, /ops)
@@ -78,7 +79,7 @@ async def watch_call():
             if tools.call.get("status") != "ringing":
                 break
             await asyncio.sleep(0.5)
-        if tools.call.get("order_id") != order_id or tools.call.get("status") in ("connected", "ended"):
+        if tools.call.get("order_id") != order_id or tools.call.get("status") not in ("ringing", "declined"):
             return  # answered, or the demo was reset
         if attempt == 1:  # still ringing, or declined
             tools.call["status"] = "waiting"
@@ -209,6 +210,9 @@ async def customer_ws(ws: WebSocket):
             await say(session, "[CALL CONNECTED]")
             await bridge(ws, session)
     finally:
+        if tools.call.get("status") == "connected":  # still no note: the customer hung up early (or the call failed)
+            await tell_rider(f"[CALL UPDATE] The call for order #{tools.call['order_id']} ended without directions. "
+                             f"Tell the rider in ONE short Hindi line.")
         tools.call["status"] = "ended"
 
 
@@ -237,6 +241,8 @@ def decline():
 @app.post("/api/approve")
 async def approve(body: dict):
     """The supervisor's decision from /ops, injected into the rider's session so it acts and tells the rider."""
+    if not rider:  # nobody would act on it: keep the request pending instead
+        return {"error": "Rider app is offline. Reconnect the rider, then approve again."}
     result = tools.decide(body.get("approval_id"), body.get("option"))
     if "error" not in result:
         await tell_rider(f"[SUPERVISOR] Decision for order #{result['order_id']}: {result['decision']}.")

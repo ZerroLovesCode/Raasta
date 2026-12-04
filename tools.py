@@ -13,7 +13,7 @@ OPTIONS = ["reattempt", "return_to_hub", "leave_with_security"]  # what a superv
 # shortcut: one in-memory dict saved to a JSON file; swap for Firestore if we need multiple server instances.
 db = json.loads((DB if DB.exists() else SEED).read_text())
 # The one customer call, not saved to disk: {"order_id", "status"}.
-# status: ringing -> connected -> ended, or ringing -> declined / no answer -> waiting -> ringing -> unreachable.
+# status: ringing -> connected -> note_saved -> ended, or ringing -> declined / no answer -> waiting -> ringing -> unreachable.
 call = {}
 
 
@@ -77,6 +77,7 @@ def save_delivery_note(language, available, gate="", landmark="", floor="", if_n
     order["note"] = note
     order["customer_language"] = language
     db["addresses"][order["address_id"]]["note"] = note
+    call["status"] = "note_saved"  # the rider's mic opens again even if the customer never taps Hang up
     save()
     return {"saved": True}
 
