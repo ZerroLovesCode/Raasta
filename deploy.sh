@@ -13,7 +13,7 @@ TOKEN=${ACCESS_TOKEN:-$(gcloud run services describe raasta --project "$PROJECT"
 gcloud run deploy raasta --source . --project "$PROJECT" --region "$REGION" \
   --build-service-account "projects/$PROJECT/serviceAccounts/raasta-build@$PROJECT.iam.gserviceaccount.com" \
   --service-account "raasta-run@$PROJECT.iam.gserviceaccount.com" --allow-unauthenticated \
-  --timeout=3600 --max-instances=1 --min-instances=1 --session-affinity --quiet \
+  --timeout=3600 --max-instances=1 --min-instances=1 --quiet \
   --set-env-vars "GOOGLE_GENAI_USE_VERTEXAI=True,GOOGLE_CLOUD_PROJECT=$PROJECT,GOOGLE_CLOUD_LOCATION=$REGION,LIVE_MODEL=gemini-3.8-live,ACCESS_TOKEN=$TOKEN"
 
 echo "Access link: $(gcloud run services describe raasta --project "$PROJECT" --region "$REGION" --format 'value(status.url)')/?k=$TOKEN"

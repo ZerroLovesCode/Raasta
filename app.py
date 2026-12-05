@@ -56,6 +56,7 @@ app.mount("/static", StaticFiles(directory="static"), name="static")
 KEYS = {"1": "English", "2": "Hindi"}  # the customer's keypad menu; any other language is just spoken
 RING_S, RETRY_S = 15, 10  # no answer after 15 s -> WhatsApp -> retry after 10 s (about 2 min in production)
 rider = {}  # the rider's open browser socket + Live session, so customer updates can be relayed into it
+customer = {}  # the open customer call's socket + hang-up signal, so a new call can end it first
 watcher = None  # the running no-answer timer for the current call
 latencies = []  # per-turn ms reported by the browsers, for the ops dashboard. shortcut: in memory, last 200 only
 
@@ -104,9 +105,9 @@ async def tell_rider(text, order=None):
         log.exception("telling the rider failed")  # never let the rider side break the caller (customer call, /ops)
 
 
-async def relay_to_rider():
+async def relay_to_rider(order_id):
     """Hand the customer's saved note to the rider's session, which speaks it as one Hindi line."""
-    order = tools.get_order(tools.call["order_id"])
+    order = tools.get_order(order_id)
     await tell_rider(f"[CUSTOMER UPDATE] {order['customer']} answered the call for order #{order['id']}. "
                      f"Note: {json.dumps(order['note'])}. Tell the rider in ONE short Hindi line.", order)
 
@@ -141,15 +142,18 @@ async def after_tool(name, result):
     if "error" in result:
         return
     if name == "save_delivery_note":
-        await relay_to_rider()
+        await relay_to_rider(result["order_id"])
     elif name == "call_customer":
+        if customer:
+            customer["hangup"].set()  # the previous customer is still on the line: end that call first
         if watcher:
             watcher.cancel()  # a new call replaces the old timer
         watcher = asyncio.create_task(watch_call())
 
 
-async def bridge(ws: WebSocket, session, muted=lambda: False):
-    """Pump audio both ways between one browser and one Live session until either side closes."""
+async def bridge(ws: WebSocket, session, muted=lambda: False, args=None, stop=None):
+    """Pump audio both ways between one browser and one Live session until either side closes (or `stop` is set).
+    `args` are added to every tool call, e.g. the customer session's own order id."""
 
     async def browser_to_gemini():
         while True:
@@ -172,7 +176,7 @@ async def bridge(ws: WebSocket, session, muted=lambda: False):
         while True:  # receive() ends after each turn_complete, so keep re-entering it
             async for resp in session.receive():
                 if resp.tool_call:
-                    calls = [(fc, tools.run(fc.name, fc.args)) for fc in resp.tool_call.function_calls]
+                    calls = [(fc, tools.run(fc.name, {**(fc.args or {}), **(args or {})})) for fc in resp.tool_call.function_calls]
                     for fc, result in calls:
                         await ws.send_json({"type": "tool", "name": fc.name, "args": fc.args, "result": result})
                     await session.send_tool_response(function_responses=[
@@ -198,6 +202,8 @@ async def bridge(ws: WebSocket, session, muted=lambda: False):
                     await ws.send_json({"type": "turn_complete"})
 
     tasks = [asyncio.create_task(browser_to_gemini()), asyncio.create_task(gemini_to_browser())]
+    if stop:
+        tasks.append(asyncio.create_task(stop.wait()))
     done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     for t in pending:
         t.cancel()
@@ -233,7 +239,8 @@ async def rider_ws(ws: WebSocket):
             # test tabs sharing one mic from talking to each other).
             await bridge(ws, session, muted=lambda: tools.call.get("status") == "connected")
     finally:
-        rider.clear()
+        if rider.get("ws") is ws:  # an older tab closing must not disconnect a newer rider
+            rider.clear()
 
 
 @app.websocket("/ws/customer")
@@ -244,17 +251,26 @@ async def customer_ws(ws: WebSocket):
         await ws.send_json({"type": "error", "message": "No incoming call"})
         await ws.close()
         return
+    order_id = tools.call["order_id"]  # this session belongs to this order, whatever call the rider starts next
     tools.call["status"] = "connected"
-    config = live_config(prompts.customer_prompt(tools.get_order(tools.call["order_id"])), tools.CUSTOMER_TOOLS)
+    hangup = asyncio.Event()
+    customer.update(ws=ws, hangup=hangup)
+    config = live_config(prompts.customer_prompt(tools.get_order(order_id)), tools.CUSTOMER_TOOLS)
     try:
         async with live_session(ws, config) as session:
             await say(session, "[CALL CONNECTED]")
-            await bridge(ws, session)
+            await bridge(ws, session, args={"order_id": order_id}, stop=hangup)
+        if hangup.is_set():
+            await ws.close()  # a newer call replaced this one: the phone shows "Call ended"
     finally:
-        if tools.call.get("status") == "connected":  # still no note: the customer hung up early (or the call failed)
-            await tell_rider(f"[CALL UPDATE] The call for order #{tools.call['order_id']} ended without directions. "
-                             f"Tell the rider in ONE short Hindi line.")
-        tools.call["status"] = "ended"
+        if customer.get("ws") is ws:
+            customer.clear()
+        if tools.call.get("order_id") == order_id:  # a newer call's state is not ours to touch
+            if tools.call.get("status") == "connected":  # still no note: hung up early (or the call failed)
+                await tell_rider(f"[CALL UPDATE] The call for order #{order_id} ended without directions. "
+                                 f"Tell the rider in ONE short Hindi line.")
+            if tools.call.get("status") in ("connected", "note_saved"):
+                tools.call["status"] = "ended"
 
 
 @app.get("/")

@@ -1,6 +1,6 @@
 """Mock order system (a JSON file) and the tools the Live sessions can call."""
 import json
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).parent
@@ -9,6 +9,7 @@ DB = ROOT / "data" / "db.json"
 RULES = ROOT / "fleet_rules.md"
 DONE = {"delivered", "attempt_failed"}
 OPTIONS = ["reattempt", "return_to_hub", "leave_with_security"]  # what a supervisor can approve
+IST = timezone(timedelta(hours=5, minutes=30))  # fixed offset: Cloud Run's clock is UTC and needs no tzdata this way
 
 # shortcut: one in-memory dict saved to a JSON file; swap for Firestore if we need multiple server instances.
 db = json.loads((DB if DB.exists() else SEED).read_text())
@@ -32,7 +33,7 @@ def reset():
 
 
 def now():
-    return datetime.now().isoformat(timespec="seconds")
+    return datetime.now(IST).isoformat(timespec="seconds")
 
 
 def find_order(order_id):
@@ -68,19 +69,19 @@ def call_customer(order_id=None):
     return {"status": "ringing", "customer": order["customer"]}
 
 
-def save_delivery_note(language, available, gate="", landmark="", floor="", if_no_answer=""):
-    """Save the customer's directions on the order being called and on its address, so later orders reuse them."""
-    if not call.get("order_id"):
-        return {"error": "no call in progress"}
-    order = find_order(call["order_id"])
+def save_delivery_note(order_id, language, available, gate="", landmark="", floor="", if_no_answer=""):
+    """Save the customer's directions on their order and its address, so later orders reuse them.
+    The server fills in order_id from the customer's own call; the model never chooses it."""
+    order = find_order(order_id)
     note = {"available": available, "gate": gate, "landmark": landmark, "floor": floor, "if_no_answer": if_no_answer,
             "language": language}  # the next call to this address opens in this language
     order["note"] = note
     order["customer_language"] = language
     db["addresses"][order["address_id"]]["note"] = note
-    call["status"] = "note_saved"  # the rider's mic opens again even if the customer never taps Hang up
+    if call.get("order_id") == order["id"] and call.get("status") == "connected":
+        call["status"] = "note_saved"  # the rider's mic opens again even if the customer never taps Hang up
     save()
-    return {"saved": True}
+    return {"saved": True, "order_id": order["id"]}
 
 
 def send_message(order_id):

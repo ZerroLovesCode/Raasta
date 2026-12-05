@@ -28,6 +28,8 @@
   .reset { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 34px; padding-top: 22px; border-top: 1px solid var(--line); }
   #reset { border: 0; border-radius: 8px; padding: 10px 16px; background: var(--ink-3); font-weight: 600; }
   #resetMsg { color: var(--go); font-weight: 600; }
+  .shared { margin: -14px 0 30px; color: var(--muted); font-size: 15px; }
+  .shared a { color: var(--marigold); }
   @media (max-width: 560px) { .go { grid-template-columns: repeat(3, 1fr); } .go a.demo { grid-column: 1 / -1; }
     .go a { padding: 12px; font-size: 16px; } }
 </style>
@@ -45,6 +47,8 @@
     <a class="page" href="/customer">Customer<small>tab or phone</small></a>
     <a class="page" href="/ops">Ops<small>supervisor</small></a>
   </nav>
+
+  <p class="shared">Shared demo: if something looks mid-flow, tap <a href="#reset">Reset demo</a>.</p>
 
   <h2>How to try it</h2>
   <ol>
