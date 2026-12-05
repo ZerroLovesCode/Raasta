@@ -2,37 +2,61 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Raasta · Ops</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1A3A">
+<title>Raasta · Supervisor</title>
+<link rel="stylesheet" href="/static/brand.css">
 <style>
-  body { font-family: system-ui, sans-serif; background: #f1f3f6; margin: 0; color: #1b1f24; }
-  main { max-width: 720px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
-  h1 { font-size: 18px; margin: 0; color: #5f2d91; }
-  .sub { color: #667; font-size: 13px; margin-top: 2px; }
-  .card { background: #fff; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 3px #0001; }
-  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #667; margin: 0 0 8px; }
-  .approval { border-left: 4px solid #f29900; padding: 8px 12px; margin: 8px 0; background: #fef7e0; border-radius: 8px; }
-  .approval.done { border-color: #188038; background: #e6f4ea; }
-  .approval button { font: inherit; border: 0; border-radius: 8px; padding: 8px 12px; margin: 6px 6px 0 0;
-                     background: #1a73e8; color: #fff; cursor: pointer; }
+  body { --w: 960px; }
+  .head h1 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
+  .head .sub { margin-top: 2px; font-size: 13px; color: var(--muted); }
+  .head .sub b { color: var(--blue); font-weight: 600; }
+
+  #approvalsCard { border-top: 5px solid var(--maroon); }
+  #approvalsCard h2 { display: flex; align-items: center; gap: 8px; }
+  #pending { background: var(--maroon); color: #fff; border-radius: 999px; padding: 1px 9px; font-size: 12px; letter-spacing: 0; }
+  #pending.zero { background: var(--line); color: var(--muted); }
+  .approval { border-radius: 14px; padding: 14px 16px; margin-top: 10px; background: var(--amber-bg);
+              border: 1px solid #F3D9A4; }
+  .approval .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .approval .top b { font-size: 18px; }
+  .approval .reason { font-size: 17px; margin: 8px 0 4px; }
+  .approval .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .approval button { border: 0; border-radius: 10px; padding: 11px 16px; background: var(--blue); color: #fff; font-weight: 600; }
+  .approval button:disabled { opacity: .5; }
+  .approval small { display: block; color: var(--amber); margin-top: 8px; font-size: 13px; }
+  .approval.done { background: #E6F4EA; border-color: #BFE3C9; padding: 10px 14px; }
+  .approval.done .top b { font-size: 15px; }
+  .approval.done .reason { font-size: 14px; color: var(--muted); }
+
   .table { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eee; vertical-align: top; }
-  th { color: #667; font-weight: 600; font-size: 12px; }
-  .empty { color: #888; font-size: 14px; }
-  .error { color: #c5221f; font-weight: 600; }
+  td, th { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td:last-child { min-width: 200px; } /* note / message text: scroll sideways on phones instead of a thin column */
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .empty { color: var(--muted); font-size: 14px; }
+  .error { color: var(--red); font-weight: 600; }
+  @media (min-width: 820px) { .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; } }
 </style>
 </head>
 <body>
+<header class="topbar"><div class="in"><span class="wordmark"><i></i>Raasta</span><span class="role">Supervisor</span></div></header>
 <main>
-  <div>
-    <h1>Raasta · Supervisor</h1>
-    <div class="sub">Exception approvals. In production these requests go to the supervisor in Gemini Enterprise.</div>
+  <div class="head">
+    <h1>Fleet exceptions</h1>
+    <div class="sub">In production these requests go to the supervisor in <b>Gemini Enterprise</b>.</div>
   </div>
-  <section class="card"><h2>Approvals</h2><div id="opsError" class="error" role="alert"></div><div id="approvals" aria-live="polite"></div></section>
-  <section class="card"><h2>Orders</h2><div class="table" id="orders"></div></section>
-  <section class="card"><h2>Failed attempts</h2><div class="table" id="attempts"></div></section>
-  <section class="card"><h2>Messages sent</h2><div class="table" id="messages"></div></section>
+  <section class="card" id="approvalsCard">
+    <h2 class="label">Pending approvals <span id="pending" class="zero">0</span></h2>
+    <div id="opsError" class="error" role="alert"></div>
+    <div id="approvals" aria-live="polite"></div>
+  </section>
+  <section class="card"><h2 class="label">Orders</h2><div class="table" id="orders"></div></section>
+  <div class="two">
+    <section class="card"><h2 class="label">Failed attempts</h2><div class="table" id="attempts"></div></section>
+    <section class="card"><h2 class="label">Messages sent</h2><div class="table" id="messages"></div></section>
+  </div>
 </main>
 
 <script>
@@ -56,14 +80,19 @@ async function refresh() {
   const s = JSON.parse(text);
   const byId = Object.fromEntries(s.orders.map((o) => [o.id, o]));
 
-  $("approvals").innerHTML = s.approvals.length ? [...s.approvals].reverse().map((a) => {
+  const newest = [...s.approvals].reverse();
+  const pending = newest.filter((a) => a.status === "pending");
+  $("pending").textContent = pending.length;
+  $("pending").className = pending.length ? "" : "zero";
+  $("approvals").innerHTML = newest.length ? [...pending, ...newest.filter((a) => a.status !== "pending")].map((a) => {
     const o = byId[a.order_id];
-    const head = `<b>Order #${esc(a.order_id)}</b> · ${esc(pay(o))} · ${esc(o.customer)}<br>${esc(a.reason)}`;
-    if (a.status !== "pending") return `<div class="approval done">${head}<br>✓ Approved: <b>${esc(label(a.decision))}</b></div>`;
-    const blocked = a.options.includes("leave_with_security") ? "" : `<br><small>Leave with security blocked by fleet rules (COD/fragile).</small>`;
-    return `<div class="approval">${head}${blocked}<br>${a.options
-      .map((opt) => `<button data-id="${esc(a.id)}" data-opt="${esc(opt)}">Approve ${esc(label(opt))}</button>`).join("")}</div>`;
-  }).join("") : `<div class="empty">No requests.</div>`;
+    const top = `<div class="top"><b>Order #${esc(a.order_id)}</b><span class="pill${o.payment === "COD" ? " cod" : ""}">${esc(pay(o))}</span>
+      <span class="muted">${esc(o.customer)}</span></div><div class="reason">${esc(a.reason)}</div>`;
+    if (a.status !== "pending") return `<div class="approval done">${top}✓ Approved: <b>${esc(label(a.decision))}</b></div>`;
+    const blocked = a.options.includes("leave_with_security") ? "" : `<small>Leave with security is blocked by the fleet rules (COD / fragile).</small>`;
+    return `<div class="approval">${top}<div class="opts">${a.options
+      .map((opt) => `<button data-id="${esc(a.id)}" data-opt="${esc(opt)}">Approve ${esc(label(opt))}</button>`).join("")}</div>${blocked}</div>`;
+  }).join("") : `<div class="empty">No requests. Exceptions from riders appear here.</div>`;
 
   $("orders").innerHTML = table(s.orders, [["Order", (o) => "#" + o.id], ["Customer", (o) => o.customer],
     ["Payment", pay], ["Status", (o) => label(o.status)], ["Note", (o) => note(s.addresses[o.address_id].note)]]);

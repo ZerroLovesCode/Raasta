@@ -1,5 +1,6 @@
 // Shared by the rider and customer pages: mic → server, server audio → speakers, per-turn latency.
-// on.event(ev) gets every JSON event; on.latency(ms) fires on the first audio chunk of each reply.
+// on.event(ev) gets every JSON event; on.latency(ms) fires on the first audio chunk of each reply;
+// on.speaking(bool) fires when the agent's audio starts and stops playing.
 async function startVoice(path, on) {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}${location.search}`);
   ws.binaryType = "arraybuffer";
@@ -20,12 +21,14 @@ async function startVoice(path, on) {
     playHead = Math.max(out.currentTime, playHead);
     src.start(playHead);
     playHead += audioBuf.duration;
+    if (!sources.length) on.speaking?.(true);
     sources.push(src);
-    src.onended = () => { sources = sources.filter((s) => s !== src); };
+    src.onended = () => { sources = sources.filter((s) => s !== src); if (!sources.length) on.speaking?.(false); };
   }
   function flush() { // barge-in: drop everything already queued
     sources.forEach((s) => { try { s.stop(); } catch {} });
     sources = []; playHead = 0;
+    on.speaking?.(false);
   }
 
   // Latency: time from the end of the user's speech to the first reply audio.

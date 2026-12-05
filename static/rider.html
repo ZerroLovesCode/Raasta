@@ -2,63 +2,99 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1A3A">
 <title>Raasta · Rider</title>
+<link rel="stylesheet" href="/static/brand.css">
 <style>
-  body { font-family: system-ui, sans-serif; background: #f1f3f6; margin: 0; color: #1b1f24; }
-  main { max-width: 420px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
-  h1 { font-size: 18px; margin: 0; color: #7a1f2b; }
-  .card { background: #fff; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 3px #0001; }
-  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #667; margin: 0 0 6px; }
-  #order .id { font-size: 20px; font-weight: 700; }
-  #note { background: #e8f5ec; }
-  .mic { display: flex; align-items: center; gap: 14px; }
-  #start { width: 72px; height: 72px; border-radius: 50%; border: 0; background: #1a73e8; color: #fff;
-           font-size: 30px; cursor: pointer; flex: none; }
-  #start.on { background: #d93025; animation: pulse 1.6s infinite; }
-  @keyframes pulse { 50% { box-shadow: 0 0 0 10px #d9302522; } }
-  #status { font-weight: 600; }
-  #latency { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  #latency.slow { color: #c5221f; } #latency.ok { color: #188038; }
-  #history { color: #667; font-size: 13px; font-variant-numeric: tabular-nums; }
-  #log { max-height: 260px; overflow-y: auto; font-size: 14px; display: grid; gap: 4px; }
-  #log .user { color: #7a1f2b; } #log .agent { color: #1a56b0; }
-  #log .sys { color: #888; font-size: 12px; font-family: ui-monospace, monospace; }
+  /* State hero: one glance tells the rider what Raasta is doing. */
+  .hero { background: var(--navy); color: #fff; border-radius: 22px; padding: 20px; display: flex; align-items: center;
+          gap: 18px; --tone: #5E6779; }
+  .hero[data-state="listening"] { --tone: var(--blue); }
+  .hero[data-state="speaking"] { --tone: #C2394F; }
+  .hero[data-state="calling"] { --tone: #E8A317; }
+  .hero[data-state="oncall"] { --tone: #1E9E4A; }
+  #start { width: 84px; height: 84px; flex: none; border-radius: 50%; border: 0; background: var(--tone); color: #fff;
+           display: grid; place-items: center; box-shadow: 0 0 0 6px #ffffff14; transition: background .2s; }
+  .hero:not([data-state="off"]) #start { animation: pulse 1.8s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 14px #ffffff10; } }
+  #state { font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+  #state::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 10px;
+                   vertical-align: middle; background: var(--tone); }
+  #status { margin-top: 6px; color: #ffffffb8; font-size: 14px; }
+
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .stat .big { font-size: 34px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  #latency.ok { color: var(--green); } #latency.slow { color: var(--red); }
+  #touches { color: var(--green); }
+  .stat .muted { font-size: 13px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+  #orderBody .id { font-size: 22px; font-weight: 800; }
+  #orderBody .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  #note { border-left: 5px solid var(--maroon); }
+  #note.has { background: #FBF4F5; }
+  #noteBody .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  #noteBody .chip { background: var(--maroon); color: #fff; border-radius: 10px; padding: 6px 12px; font-weight: 700; font-size: 17px; }
+  #noteBody .fallback { margin-top: 8px; font-size: 14px; }
+  .convo .log { max-height: 180px; font-size: 13px; }
 </style>
 </head>
 <body>
+<header class="topbar"><div class="in"><span class="wordmark"><i></i>Raasta</span><span class="role">Rider</span></div></header>
 <main>
-  <h1>Raasta · Rider</h1>
-
-  <section class="card mic">
-    <button id="start" aria-label="Start listening">🎙</button>
+  <section class="hero" id="hero" data-state="off">
+    <button id="start" aria-label="Start listening">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>
+    </button>
     <div>
+      <div id="state" aria-live="polite">Off shift</div>
       <div id="status">Tap once to start your shift</div>
-      <div><span id="latency">—</span> <span id="history"></span></div>
     </div>
   </section>
 
-  <section class="card" id="order"><h2>Current order</h2><div id="orderBody">Loading…</div></section>
-  <section class="card" id="note"><h2>Delivery note</h2><div id="noteBody">No saved note for this address yet.</div></section>
-  <section class="card"><h2>Conversation</h2><div id="log" aria-live="polite"></div></section>
+  <section class="stats">
+    <div class="card stat"><h2 class="label">Response time</h2><div class="big" id="latency">—</div><div class="muted" id="history">per voice turn</div></div>
+    <div class="card stat"><h2 class="label">Phone touches</h2><div class="big" id="touches">0</div><div class="muted">since shift start</div></div>
+  </section>
+
+  <section class="card" id="order"><h2 class="label">Current order</h2><div id="orderBody">Loading…</div></section>
+  <section class="card" id="note"><h2 class="label">Delivery note</h2><div id="noteBody">No saved note for this address yet.</div></section>
+  <section class="card convo"><h2 class="label">Conversation</h2><div id="log" class="log" aria-live="polite"></div></section>
 </main>
 
 <script src="/static/audio.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const latencies = [];
 let voice = null, lastRole = null, lastLine = null;
+let live = false, speaking = false, callStatus = "", touches = 0;
+
+const STATES = { off: "Off shift", listening: "Listening", speaking: "Speaking",
+                 calling: "Calling customer…", oncall: "On call with customer" };
+function renderState() {
+  const s = !live ? "off" : callStatus === "connected" ? "oncall" : speaking ? "speaking"
+    : ["ringing", "declined", "waiting"].includes(callStatus) ? "calling" : "listening";
+  $("hero").dataset.state = s;
+  $("state").textContent = STATES[s];
+}
 
 function renderOrder(o) {
   if (!o || o.error) { $("orderBody").textContent = o?.error || "No order"; return; }
-  const pay = o.payment === "COD" ? `COD ₹${o.cod_amount.toLocaleString("en-IN")}` : "Prepaid";
-  $("orderBody").innerHTML = `<div class="id">Order #${o.id}</div>
-    <div>${o.distance_km} km · ${pay} · ${o.status.replaceAll("_", " ")}</div>
-    <div style="color:#667">${o.address}</div>`;
+  const pay = o.payment === "COD" ? `<span class="pill cod">COD ₹${o.cod_amount.toLocaleString("en-IN")}</span>` : `<span class="pill">Prepaid</span>`;
+  $("orderBody").innerHTML = `<div class="id">Order #${esc(o.id)} · ${esc(o.customer)}</div>
+    <div class="row">${pay}<span class="pill">${esc(o.distance_km)} km</span><span class="pill">${esc(o.status.replaceAll("_", " "))}</span></div>
+    <div class="muted">${esc(o.address)}</div>`;
   const n = o.saved_note;
-  $("noteBody").textContent = n
-    ? [n.gate, n.landmark, n.floor, n.if_no_answer && `if no answer: ${n.if_no_answer}`].filter(Boolean).join(" · ")
-    : "No saved note for this address yet.";
+  $("note").classList.toggle("has", !!n);
+  if (!n) { $("noteBody").textContent = "No saved note for this address yet."; return; }
+  const chips = document.createElement("div");
+  chips.className = "chips";
+  for (const t of [n.gate, n.landmark, n.floor].filter(Boolean))
+    chips.append(Object.assign(document.createElement("span"), { className: "chip", textContent: t }));
+  const parts = [chips];
+  if (n.if_no_answer) parts.push(Object.assign(document.createElement("div"), { className: "fallback muted", textContent: `If no answer: ${n.if_no_answer}` }));
+  $("noteBody").replaceChildren(...parts);
 }
 
 function addLine(role, text) {
@@ -76,14 +112,14 @@ function addLine(role, text) {
 
 function showLatency(ms) {
   latencies.push(ms);
-  $("latency").textContent = `⏱ ${ms} ms`;
-  $("latency").className = ms < 1000 ? "ok" : "slow";
+  $("latency").textContent = `${ms} ms`;
+  $("latency").className = "big " + (ms < 1000 ? "ok" : "slow");
   const avg = Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length);
-  $("history").textContent = `avg ${avg} · last: ${latencies.slice(-6).join(", ")}`;
+  $("history").textContent = `avg ${avg} ms · ${latencies.length} turn${latencies.length > 1 ? "s" : ""}`;
 }
 
 function onEvent(ev) {
-  if (ev.type === "ready") $("status").textContent = "Listening… (Hindi)";
+  if (ev.type === "ready") { live = true; renderState(); $("status").textContent = "Speak Hindi or Hinglish · hands-free"; }
   else if (ev.type === "transcript") addLine(ev.role, ev.text);
   else if (ev.type === "tool") { addLine("sys", `⚙ ${ev.name}(${JSON.stringify(ev.args || {})})`); if (ev.result?.id) renderOrder(ev.result); }
   else if (ev.type === "order") { addLine("sys", "📞 customer answered, note saved"); renderOrder(ev.order); }
@@ -92,6 +128,7 @@ function onEvent(ev) {
   else if (ev.type === "closed") {
     if (!$("status").textContent.startsWith("Error")) $("status").textContent = "Disconnected. Tap to restart."; // keep the error visible
     $("start").classList.remove("on"); voice = null;
+    live = speaking = false; renderState();
   }
   if (ev.type === "turn_complete" || ev.type === "interrupted") lastRole = null;
 }
@@ -100,12 +137,22 @@ $("start").onclick = async () => {
   if (voice) { voice.stop(); return; }
   $("status").textContent = "Connecting…";
   try {
-    voice = await startVoice("/ws/rider", { event: onEvent, latency: showLatency });
+    voice = await startVoice("/ws/rider", { event: onEvent, latency: showLatency,
+                                            speaking: (on) => { speaking = on; renderState(); } });
     $("start").classList.add("on");
   } catch (e) { $("status").textContent = "Could not start: " + e.message; }
 };
 
+// Every tap on the screen after the shift starts counts: the point is that it stays at 0.
+document.addEventListener("pointerdown", () => { if (live) $("touches").textContent = ++touches; });
+
 fetch("/api/state" + location.search).then((r) => r.json()).then((s) => renderOrder(s.next));
+// shortcut: polls the call status every second for the state badge; fine for one rider screen.
+setInterval(async () => {
+  if (!live) return;
+  callStatus = (await (await fetch("/api/state" + location.search)).json()).call?.status || "";
+  renderState();
+}, 1000);
 </script>
 </body>
 </html>

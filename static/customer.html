@@ -2,41 +2,58 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1A3A">
 <title>Raasta · Customer phone</title>
+<link rel="stylesheet" href="/static/brand.css">
 <style>
-  [hidden] { display: none !important; } /* the display: grid rules below would otherwise un-hide these */
-  body { font-family: system-ui, sans-serif; background: #f1f3f6; margin: 0; color: #1b1f24; }
-  main { max-width: 420px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
-  h1 { font-size: 18px; margin: 0; color: #1a56b0; }
-  .card { background: #fff; border-radius: 14px; padding: 14px 16px; box-shadow: 0 1px 3px #0001; display: grid; gap: 12px; }
-  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: #667; margin: 0; }
-  #status { font-weight: 600; font-size: 17px; }
-  button { font: inherit; border: 0; border-radius: 12px; padding: 14px; cursor: pointer; }
-  #answer { background: #188038; color: #fff; font-size: 20px; animation: ring 1s infinite; }
-  @keyframes ring { 50% { box-shadow: 0 0 0 10px #18803822; } }
-  /* phone dialer look: round keys, big digit, small label under it */
-  #keypad .keys { display: flex; justify-content: center; gap: 32px; }
-  #keypad button { width: 78px; height: 78px; border-radius: 50%; padding: 0; background: #e8eaed;
-                   display: grid; place-content: center; line-height: 1.15; font-size: 12px; color: #3c4043; }
-  #keypad button:active { background: #d2d5d9; }
-  #keypad button b { font-size: 32px; font-weight: 400; color: #1b1f24; }
-  #keypad .hint { text-align: center; color: #667; font-size: 14px; margin-top: 10px; }
-  #hangup, #decline { background: #d93025; color: #fff; }
-  #ringing { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
-  .wa { background: #dcf8c6; border-radius: 10px; padding: 8px 10px; font-size: 14px; }
-  .wa small { display: block; color: #667; }
-  #log { max-height: 320px; overflow-y: auto; font-size: 15px; display: grid; gap: 4px; }
-  #log .user { color: #7a1f2b; } #log .agent { color: #1a56b0; }
-  #log .sys { color: #888; font-size: 12px; font-family: ui-monospace, monospace; }
+  body { background: var(--navy); }
+  main { padding-top: 0; }
+  /* The phone's call screen */
+  .phone { min-height: 72vh; display: flex; flex-direction: column; align-items: center; text-align: center; color: #fff;
+           padding: 36px 8px 24px; gap: 10px; }
+  .avatar { width: 96px; height: 96px; border-radius: 50%; background: var(--maroon); display: grid; place-items: center;
+            margin-bottom: 6px; box-shadow: 0 0 0 8px #ffffff10; }
+  .avatar { font-size: 44px; font-weight: 800; }
+  .phone:has(#ringing:not([hidden])) .avatar { animation: ring 1.2s infinite; }
+  @keyframes ring { 50% { box-shadow: 0 0 0 22px #ffffff14; } }
+  .caller { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  .caller small { display: block; font-size: 16px; font-weight: 500; color: #ffffffb3; letter-spacing: 0; }
+  #status { color: #ffffffd0; font-size: 16px; min-height: 1.4em; }
+  #timer { font-size: 18px; font-variant-numeric: tabular-nums; color: #ffffffb3; }
+  .spacer { flex: 1; min-height: 24px; }
+
+  /* Round phone buttons with a label under the circle */
+  .act { background: none; border: 0; color: #fff; display: grid; justify-items: center; gap: 8px; font-size: 14px; padding: 0; }
+  .act .dot { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; }
+  .act.green .dot { background: #1E9E4A; } .act.red .dot { background: var(--red); }
+  .act.red .dot svg { transform: rotate(135deg); }
+  #ringing { display: flex; justify-content: space-around; width: 100%; max-width: 300px; }
+  #answer .dot { animation: ring 1.2s infinite; }
+
+  /* Dialer keypad: round keys, big digit, small label */
+  #keypad .keys { display: flex; justify-content: center; gap: 36px; }
+  #keypad button { width: 80px; height: 80px; border-radius: 50%; padding: 0; border: 0; background: #ffffff1f; color: #ffffffc0;
+                   display: grid; place-content: center; line-height: 1.15; font-size: 12px; }
+  #keypad button:active { background: #ffffff3d; }
+  #keypad button b { font-size: 34px; font-weight: 400; color: #fff; }
+  #keypad .hint { color: #ffffffb3; font-size: 15px; margin-top: 14px; }
+
+  .card:has(> #log:empty) { display: none; } /* no transcript card until the call starts */
+  .wa { background: #DCF8C6; border-radius: 12px; padding: 9px 12px; font-size: 15px; }
+  .wa + .wa { margin-top: 8px; }
+  .wa small { display: block; color: var(--muted); margin-top: 2px; }
 </style>
 </head>
 <body>
+<header class="topbar"><div class="in"><span class="wordmark"><i></i>Raasta</span><span class="role">Customer phone</span></div></header>
 <main>
-  <h1>Customer phone</h1>
-  <section class="card">
+  <section class="phone" id="phone">
+    <div class="avatar" aria-hidden="true">R</div>
+    <div class="caller">Raasta<small>Delivery assistant</small></div>
     <div id="status" aria-live="polite">Waiting for a call…</div>
-    <div id="ringing" hidden><button id="answer">📞 Answer</button><button id="decline">Decline</button></div>
+    <div id="timer" hidden>00:00</div>
+    <div class="spacer"></div>
     <div id="keypad" hidden>
       <div class="keys">
         <button data-digit="1" aria-label="1, English"><b>1</b>English</button>
@@ -44,16 +61,21 @@
       </div>
       <div class="hint">…or speak any language</div>
     </div>
-    <button id="hangup" hidden>Hang up</button>
+    <div class="spacer"></div>
+    <div id="ringing" hidden>
+      <button id="decline" class="act red"><span class="dot"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1L6.6 10.8Z"/></svg></span>Decline</button>
+      <button id="answer" class="act green"><span class="dot"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1L6.6 10.8Z"/></svg></span>Answer</button>
+    </div>
+    <button id="hangup" class="act red" hidden><span class="dot"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1L6.6 10.8Z"/></svg></span>Hang up</button>
   </section>
-  <section class="card"><h2>Call</h2><div id="log" aria-live="polite"></div></section>
-  <section class="card" id="waCard" hidden><h2>WhatsApp</h2><div id="wa"></div></section>
+  <section class="card" id="waCard" hidden><h2 class="label">WhatsApp</h2><div id="wa"></div></section>
+  <section class="card"><h2 class="label">Call transcript</h2><div id="log" class="log" aria-live="polite"></div></section>
 </main>
 
 <script src="/static/audio.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-let voice = null, inCall = false, lastRole = null, lastLine = null;
+let voice = null, inCall = false, lastRole = null, lastLine = null, clock = null;
 
 function addLine(role, text) {
   // Transcripts arrive in fragments: keep appending to the current line until the speaker changes.
@@ -68,15 +90,23 @@ function addLine(role, text) {
   $("log").scrollTop = $("log").scrollHeight;
 }
 
+function startTimer() {
+  const t0 = Date.now();
+  const tick = () => { const s = Math.floor((Date.now() - t0) / 1000);
+    $("timer").textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
+  tick(); $("timer").hidden = false; clock = setInterval(tick, 1000);
+}
+
 function onEvent(ev) {
-  if (ev.type === "ready") { $("status").textContent = "On call with Raasta"; $("keypad").hidden = $("hangup").hidden = false; }
+  if (ev.type === "ready") { $("status").textContent = "On call"; $("keypad").hidden = $("hangup").hidden = false; startTimer(); }
   else if (ev.type === "transcript") addLine(ev.role, ev.text);
   else if (ev.type === "tool" && ev.name === "save_delivery_note") addLine("sys", "✓ delivery note saved");
   else if (ev.type === "interrupted") addLine("sys", "✋ interrupted");
   else if (ev.type === "error") $("status").textContent = "Error: " + ev.message;
   else if (ev.type === "closed") {
     if (!$("status").textContent.startsWith("Error")) $("status").textContent = "Call ended";
-    $("keypad").hidden = $("hangup").hidden = true;
+    $("keypad").hidden = $("hangup").hidden = $("timer").hidden = true;
+    clearInterval(clock);
     voice = null; inCall = false;
   }
   if (ev.type === "turn_complete" || ev.type === "interrupted") lastRole = null;
@@ -100,8 +130,8 @@ setInterval(async () => {
   const { call, messages } = await (await fetch("/api/state" + location.search)).json();
   const ringing = call?.status === "ringing";
   $("ringing").hidden = !ringing;
-  if (ringing) $("status").textContent = `📞 Incoming call · Raasta · order #${call.order_id}`;
-  else if ($("status").textContent.startsWith("📞")) $("status").textContent = "Missed call";
+  if (ringing) $("status").textContent = `Incoming call · order #${call.order_id}`;
+  else if ($("status").textContent.startsWith("Incoming call")) $("status").textContent = "Missed call";
   $("waCard").hidden = !messages.length;
   $("wa").replaceChildren(...messages.map((m) => {
     const d = document.createElement("div");

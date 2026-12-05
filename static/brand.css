@@ -1,0 +1,37 @@
+/* Raasta brand, shared by every page. Colours match the pitch deck. */
+:root {
+  --maroon: #7A1B2A; --navy: #0B1A3A; --blue: #1A73E8;
+  --bg: #F3F4F8; --card: #FFFFFF; --ink: #0B1A3A; --muted: #5E6779; --line: #E4E7EE;
+  --green: #188038; --red: #D93025; --amber: #B26A00; --amber-bg: #FFF4DB;
+}
+[hidden] { display: none !important; } /* the display rules below would otherwise un-hide elements */
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+       font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; cursor: pointer; }
+
+.topbar { background: var(--navy); color: #fff; padding: 14px 18px; padding-top: max(14px, env(safe-area-inset-top)); }
+.topbar .in { max-width: var(--w, 480px); margin: 0 auto; display: flex; align-items: center; gap: 10px; }
+.wordmark { display: inline-flex; align-items: center; gap: 9px; font-weight: 800; font-size: 21px;
+            letter-spacing: -.02em; color: #fff; text-decoration: none; }
+.wordmark i { width: 28px; height: 28px; border-radius: 8px; background: var(--maroon); display: grid; place-items: center;
+               font-style: normal; font-size: 17px; font-weight: 800; }
+.wordmark i::before { content: "R"; }
+.topbar .role { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
+                color: #ffffffb3; }
+
+main { max-width: var(--w, 480px); margin: 0 auto; padding: 16px 16px 40px; display: grid; gap: 14px; }
+main > * { min-width: 0; } /* let wide tables scroll inside their card instead of widening the page */
+.card { background: var(--card); border-radius: 18px; padding: 16px 18px;
+        box-shadow: 0 1px 2px #0B1A3A0F, 0 4px 14px #0B1A3A0A; }
+.label { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+         color: var(--muted); }
+.muted { color: var(--muted); }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 600;
+        background: #EEF1F6; color: var(--navy); }
+.pill.cod { background: #F7E6E9; color: var(--maroon); }
+
+.log { max-height: 240px; overflow-y: auto; display: grid; gap: 6px; font-size: 14px; }
+.log .user { color: var(--maroon); } .log .agent { color: var(--navy); }
+.log .sys { color: var(--muted); font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
