@@ -236,7 +236,7 @@ async def customer_ws(ws: WebSocket):
         await ws.close()
         return
     tools.call["status"] = "connected"
-    config = live_config(prompts.CUSTOMER_PROMPT.format(**tools.get_order(tools.call["order_id"])), tools.CUSTOMER_TOOLS)
+    config = live_config(prompts.customer_prompt(tools.get_order(tools.call["order_id"])), tools.CUSTOMER_TOOLS)
     try:
         async with live_session(ws, config) as session:
             await say(session, "[CALL CONNECTED]")

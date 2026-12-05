@@ -8,14 +8,14 @@
 <link rel="stylesheet" href="/static/brand.css">
 <style>
   body { --w: 620px; }
-  .hero { background: var(--navy); color: #fff; padding: 8px 18px 30px; }
+  .hero { background: var(--navy); color: #fff; padding: 8px 16px 28px; }
   .hero .in { max-width: var(--w); margin: 0 auto; }
   .hero h1 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -.02em; }
   .hero h1 em { font-style: normal; color: #F2B8C2; }
   .hero p { margin: 10px 0 0; color: #ffffffc4; font-size: 16px; }
-  .pages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: -18px; }
+  .pages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .pages a { display: grid; gap: 2px; text-decoration: none; color: #fff; border-radius: 16px; padding: 16px 14px;
-             font-weight: 800; font-size: 18px; box-shadow: 0 4px 14px #0B1A3A26; }
+             font-weight: 800; font-size: 18px; }
   .pages a small { font-weight: 500; font-size: 13px; opacity: .85; }
   .rider { background: var(--blue); } .customer { background: var(--maroon); } .ops { background: #233A6B; }
   ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: step; }
@@ -51,16 +51,19 @@
       <li><span>Open <b>Rider</b> and tap the mic. Say <q>Agla order kya hai?</q>, then <q>Customer ko call karo, gate pucho</q>.</span></li>
       <li><span>Open <b>Customer</b> in a second tab, or open this same link on your phone. When it rings, tap Answer,
         then <b>tap 1 / 2 or just speak any language</b> and give directions: gate, landmark, floor.</span></li>
-      <li><span>Back on Rider, hear the one-line summary. Say <q>4821 deliver ho gaya</q>, then <q>Agla order kya hai?</q>.
-        The saved note for the same address is read out first.</span></li>
-      <li><span>Ask Raasta to call again and tap <b>Decline</b> twice. Order #4835 is cash on delivery, so the rules block
-        leaving it with security. <b>Open Ops to approve exceptions</b>.</span></li>
+      <li><span>Back on Rider, hear the one-line summary. Say <q>4821 deliver ho gaya</q>, then <q>Agla order kya hai?</q>:
+        order #4835 is Arjun, cash on delivery, at a different address.</span></li>
+      <li><span>Ask Raasta to call Arjun and tap <b>Decline</b> twice. Cash on delivery can't be left with security, so
+        Raasta asks the supervisor: <b>open Ops to approve exceptions</b>.</span></li>
+      <li><span>Ask for the next order: #4852 is Priya again, at the same address. The rider hears her saved directions
+        before arriving, and when Raasta calls, Priya hears them read back in her language and only confirms or
+        changes them.</span></li>
     </ol>
   </section>
 
   <section class="card reset">
     <button id="reset">Reset demo</button><span id="resetMsg" role="status"></span>
-    <span class="muted" style="font-size:14px">Restores both orders and clears notes, so the next reviewer starts fresh.</span>
+    <span class="muted" style="font-size:14px">Restores all three orders and clears notes, so the next reviewer starts fresh.</span>
   </section>
 </main>
 <script>

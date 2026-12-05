@@ -100,8 +100,8 @@ pyproject.toml            # uv: fastapi, uvicorn[standard], google-genai; dev: p
 .gitignore                # .env, data/, .venv
 app.py                    # routes, /ws/rider, /ws/customer, bridge loops, relay, /api/*
 tools.py                  # JSON store + tool declarations + implementations + rule filter
-prompts.py                # RIDER_PROMPT, CUSTOMER_PROMPT (short, strict "one line, <5 s")
-fleet_rules.md, seed.json # orders #4821 (prepaid) and #4835 (COD ₹1,240), same address A
+prompts.py                # RIDER_PROMPT, CUSTOMER_PROMPT, RETURNING_PROMPT (saved note: no menu, confirm changes)
+fleet_rules.md, seed.json # #4821 Priya (prepaid, address A), #4835 Arjun (COD ₹1,240, address B), #4852 Priya again (address A)
 static/audio.js           # shared mic + player + latency (used by rider and customer)
 static/mic-worklet.js
 static/rider.html, customer.html, ops.html

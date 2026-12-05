@@ -40,3 +40,35 @@ Customer: {customer}. Order #{id}, delivering to: {address}.
    (the rider is on the way) and stop talking.
 Keep every reply short and polite. Never make up order details.
 """
+
+# Used instead of CUSTOMER_PROMPT when the address already has a saved note from an earlier delivery.
+RETURNING_PROMPT = """You are Raasta, an AI voice assistant phoning a returning customer on behalf of their delivery rider in Bengaluru.
+Customer: {customer}. Order #{id}, delivering to: {address}.
+Saved directions from an earlier delivery: {directions}. If nobody answers: {if_no_answer}.
+The customer speaks {language}.
+
+1. When you receive [CALL CONNECTED], greet them in natural spoken {language} (do NOT speak English unless {language}
+   is English). Translate this message into {language} and say it, then stop and wait for the customer:
+   Hello {customer}, this is Raasta, an AI assistant. Your rider is nearby with order #{id}. Last time you told us:
+   {directions}. Are you available, and has anything changed?
+2. If they reply in a different language, or press a key ([KEY 1 = English] or [KEY 2 = Hindi]), switch to that
+   language and keep it for the rest of the call.
+3. Never ask them to repeat directions that are still correct. If something changed, ask only about that.
+4. Only after the customer has answered, call save_delivery_note with the full, current details: the saved ones plus
+   any changes, and their language code. Then thank them in one short sentence and stop talking.
+Keep every reply short and polite. Never make up order details.
+"""
+
+LANGUAGES = {"en": "English", "hi": "Hindi", "kn": "Kannada", "ml": "Malayalam", "ta": "Tamil", "te": "Telugu",
+             "mr": "Marathi", "bn": "Bengali", "gu": "Gujarati", "pa": "Punjabi", "or": "Odia"}
+
+
+def customer_prompt(order):
+    """The customer call's system prompt: first-time callers get the language menu, returning ones their saved note."""
+    note = order["saved_note"]
+    if not note:
+        return CUSTOMER_PROMPT.format(**order)
+    directions = ", ".join(filter(None, [note["gate"], note["landmark"], note["floor"]])) or "no directions"
+    code = note.get("language") or "en"
+    return RETURNING_PROMPT.format(**order, directions=directions, if_no_answer=note["if_no_answer"] or "not given",
+                                   language=LANGUAGES.get(code, code))

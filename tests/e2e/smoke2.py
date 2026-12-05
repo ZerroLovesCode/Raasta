@@ -5,7 +5,9 @@ Step 2 end-to-end through the real endpoints and bridge, with fake browsers:
 2. the customer SPEAKS Malayalam (Gemini TTS audio, streamed as mic audio) for two turns -> the agent keeps to
    Malayalam -> note saved -> one-line Hindi relay to the rider;
 3. customer hangs up right after the greeting -> rider is told;
-4. key 2 -> the agent continues in Hindi.
+4. key 2 -> the agent continues in Hindi;
+5. returning customer (#4852, Priya, same address): no menu; the agent opens in Malayalam, reads back the saved
+   directions and asks what changed; "nothing changed" -> the note is saved again without asking for directions.
 """
 import asyncio, json, re, sys, tempfile
 from array import array
@@ -20,6 +22,7 @@ TTS = genai.Client(location="us-central1")  # test-only: the TTS model isn't ser
 tools.DB = Path(tempfile.mkdtemp()) / "db.json"  # never touch the real demo data
 MALAYALAM, DEVANAGARI = re.compile(r"[ഀ-ൿ]"), re.compile(r"[ऀ-ॿ]")
 SAYS = ["ഹലോ, ഞാൻ വീട്ടിലുണ്ട്.",  # "Hello, I'm at home."
+        "ഇല്ല, ഒന്നും മാറിയിട്ടില്ല. ഞാൻ വീട്ടിലുണ്ട്.",  # "No, nothing has changed. I'm at home."
         "ഗേറ്റ് നമ്പർ രണ്ട്, നീല കെട്ടിടം, മൂന്നാം നില. ഞാൻ ഫോൺ എടുത്തില്ലെങ്കിൽ സെക്യൂരിറ്റിയുടെ കയ്യിൽ കൊടുത്തോളൂ."]
 # "Gate number two, blue building, third floor. If I don't pick up, give it to security."
 
@@ -39,11 +42,11 @@ def tts_16k(text):
 
 class FakeWS:
     def __init__(self, name):
-        self.name, self.inbox, self.turns, self.buf, self.heard = name, asyncio.Queue(), asyncio.Queue(), "", ""
+        self.name, self.inbox, self.turns, self.buf, self.heard, self.audio = name, asyncio.Queue(), asyncio.Queue(), "", "", 0
     async def accept(self): pass
     async def close(self): pass
     async def receive(self): return await self.inbox.get()
-    async def send_bytes(self, b): pass
+    async def send_bytes(self, b): self.audio += len(b)
     async def send_json(self, ev):
         if ev["type"] == "transcript":
             if ev["role"] == "agent": self.buf += ev["text"]
@@ -99,7 +102,7 @@ async def main():
     reply = await phone.turn("after 'Hello, I'm at home'")
     print(f"   heard: {phone.heard!r}")
     results.append(check("agent switched to Malayalam", bool(MALAYALAM.search(reply))))
-    await phone.talk(clips[1])
+    await phone.talk(clips[2])
     bye = await phone.turn("after directions")
     print(f"   heard: {phone.heard!r}")
     results.append(check("agent still in Malayalam", bool(MALAYALAM.search(bye))))
@@ -126,6 +129,24 @@ async def main():
     results.append(check("key 2 -> Hindi", bool(DEVANAGARI.search(hindi)) or "aap" in hindi.lower()))
     phone.hang_up(); await tb
     await rider.turn("after hang-up")
+
+    print("--- returning customer: #4852, Priya, same address")
+    tools.mark_delivered("4821"); tools.call_customer("4852")
+    phone = FakeWS("customer")
+    tb = asyncio.create_task(app.customer_ws(phone))
+    greet = await phone.turn("greeting")
+    results.append(check("no language menu", "Press 1" not in greet))
+    # The greeting's transcript is sometimes empty or romanised while the audio is fine, so check the audio was
+    # spoken and the text, when there is any, isn't the English template.
+    results.append(check("greeting spoken, not in English", phone.audio > 0 and "this is Raasta" not in greet))
+    await phone.talk(clips[1])
+    bye = await phone.turn("after 'nothing changed'")
+    print(f"   heard: {phone.heard!r}")
+    results.append(check("note saved again for #4852", tools.call.get("status") == "note_saved"
+                         and tools.find_order("4852")["note"] is not None))
+    print("   note:", tools.db["addresses"]["A"]["note"])
+    await rider.turn("relay to rider")
+    phone.hang_up(); await tb
 
     rider.hang_up(); await ta
     print("ALL PASS" if all(results) else "SOME CHECKS FAILED")

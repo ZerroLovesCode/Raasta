@@ -11,7 +11,7 @@ body { margin: 0; background: var(--bg); color: var(--ink);
        font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
 button { font: inherit; cursor: pointer; }
 
-.topbar { background: var(--navy); color: #fff; padding: 14px 18px; padding-top: max(14px, env(safe-area-inset-top)); }
+.topbar { background: var(--navy); color: #fff; padding: 14px 16px; padding-top: max(14px, env(safe-area-inset-top)); }
 .topbar .in { max-width: var(--w, 480px); margin: 0 auto; display: flex; align-items: center; gap: 10px; }
 .wordmark { display: inline-flex; align-items: center; gap: 9px; font-weight: 800; font-size: 21px;
             letter-spacing: -.02em; color: #fff; text-decoration: none; }
@@ -21,7 +21,8 @@ button { font: inherit; cursor: pointer; }
 .topbar .role { margin-left: auto; font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase;
                 color: #ffffffb3; }
 
-main { max-width: var(--w, 480px); margin: 0 auto; padding: 16px 16px 40px; display: grid; gap: 14px; }
+/* main's 16px side padding is added to the width, so its content lines up with the top bar's */
+main { max-width: calc(var(--w, 480px) + 32px); margin: 0 auto; padding: 16px 16px 40px; display: grid; gap: 14px; }
 main > * { min-width: 0; } /* let wide tables scroll inside their card instead of widening the page */
 .card { background: var(--card); border-radius: 18px; padding: 16px 18px;
         box-shadow: 0 1px 2px #0B1A3A0F, 0 4px 14px #0B1A3A0A; }

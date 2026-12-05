@@ -73,7 +73,8 @@ def save_delivery_note(language, available, gate="", landmark="", floor="", if_n
     if not call.get("order_id"):
         return {"error": "no call in progress"}
     order = find_order(call["order_id"])
-    note = {"available": available, "gate": gate, "landmark": landmark, "floor": floor, "if_no_answer": if_no_answer}
+    note = {"available": available, "gate": gate, "landmark": landmark, "floor": floor, "if_no_answer": if_no_answer,
+            "language": language}  # the next call to this address opens in this language
     order["note"] = note
     order["customer_language"] = language
     db["addresses"][order["address_id"]]["note"] = note

@@ -1,4 +1,4 @@
-import tools
+import prompts, tools
 
 
 def test_next_order_is_first_pending():
@@ -23,19 +23,30 @@ def test_note_from_call_is_saved_on_order_and_address_and_reused():
     assert tools.call_customer()["status"] == "ringing" and tools.call["order_id"] == "4821"
     assert tools.save_delivery_note("kn", True, gate="Gate 2", floor="3rd floor", if_no_answer="leave with security") == {"saved": True}
     assert tools.db["orders"][0]["customer_language"] == "kn"
-    assert tools.get_order("4835")["saved_note"]["gate"] == "Gate 2"  # later order, same address: note reused
+    assert tools.get_order("4852")["saved_note"]["gate"] == "Gate 2"  # later order, same address: note reused
+    assert tools.get_order("4835")["saved_note"] is None  # different address
 
 
 def test_note_without_a_call_is_an_error():
     assert "error" in tools.save_delivery_note("en", True)
 
 
-def test_after_delivery_next_order_is_4835_with_saved_note():
+def test_queue_4821_then_4835_then_4852_with_saved_note():
     tools.call_customer()
     tools.save_delivery_note("kn", True, gate="Gate 2")
     tools.run("mark_delivered", {"order_id": "4821"})
+    assert tools.get_order()["id"] == "4835" and tools.get_order()["saved_note"] is None
+    tools.log_failed_attempt("4835", "customer unreachable")
     nxt = tools.get_order()
-    assert nxt["id"] == "4835" and nxt["saved_note"]["gate"] == "Gate 2"
+    assert nxt["id"] == "4852" and nxt["customer"] == "Priya" and nxt["saved_note"]["gate"] == "Gate 2"
+
+
+def test_returning_customer_gets_saved_note_not_the_menu():
+    assert "Press 1 for English" in prompts.customer_prompt(tools.get_order("4852"))  # first call: language menu
+    tools.call_customer("4821")
+    tools.save_delivery_note("ml", True, gate="Gate 2", floor="3rd floor")
+    p = prompts.customer_prompt(tools.get_order("4852"))
+    assert "Gate 2, 3rd floor" in p and "speaks Malayalam" in p and "Press 1 for English" not in p
 
 
 def test_cod_can_never_be_left_with_security():

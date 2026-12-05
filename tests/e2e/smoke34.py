@@ -1,7 +1,8 @@
 """Run: uv run --env-file .env python tests/e2e/smoke34.py  (needs Vertex; about 1 minute)
 
-Steps 3+4 end-to-end on Vertex: note reuse on #4835, Decline + no answer -> WhatsApp -> retry -> rules ->
-approval (COD filtered) -> supervisor approves reattempt -> failed attempt logged. Real handlers, fake rider browser."""
+Steps 3+4 end-to-end on Vertex: #4835 (other address, COD): Decline + no answer -> WhatsApp -> retry -> rules ->
+approval (COD filtered) -> supervisor approves reattempt -> failed attempt logged; then #4852 (Priya again, address A)
+opens with the saved note. Real handlers, fake rider browser."""
 import asyncio, json, sys, tempfile, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -15,7 +16,7 @@ T0 = time.perf_counter()
 
 class FakeWS:
     def __init__(self):
-        self.inbox, self.buf, self.tools = asyncio.Queue(), "", []
+        self.inbox, self.buf, self.tools, self.heard = asyncio.Queue(), "", [], []
     async def accept(self): pass
     async def close(self): pass
     async def receive(self): return await self.inbox.get()
@@ -27,7 +28,7 @@ class FakeWS:
             self.tools.append(ev["name"])
             print(f"{t} tool {ev['name']}({json.dumps(ev['args'], ensure_ascii=False)}) -> {json.dumps(ev['result'], ensure_ascii=False)[:160]}")
         if ev["type"] == "turn_complete" and self.buf:
-            print(f"{t} RIDER HEARS: {self.buf!r}"); self.buf = ""
+            print(f"{t} RIDER HEARS: {self.buf!r}"); self.heard.append(self.buf); self.buf = ""
 
 
 async def until(cond, what, timeout=40):
@@ -53,7 +54,7 @@ async def main():
     await until(lambda: "rider" in sessions, "rider session")
     A = sessions["rider"]
 
-    print("--- step 3: delivered, then next order hears the saved note")
+    print("--- step 3: delivered, next order is #4835 at another address (no note)")
     await app.say(A, "4821 deliver ho gaya.")
     await until(lambda: tools.find_order("4821")["status"] == "delivered", "mark_delivered")
     await asyncio.sleep(3)
@@ -76,6 +77,13 @@ async def main():
     await until(lambda: tools.db["attempts"], "log_failed_attempt")
     await asyncio.sleep(5)
     print("   attempts:", tools.db["attempts"], "| 4835 status:", tools.find_order("4835")["status"])
+    print("--- next order #4852: Priya at the same address, saved note first")
+    n = len(ws.heard)
+    await app.say(A, "Agla order kya hai?")
+    await until(lambda: len(ws.heard) > n, "reply about #4852")
+    reply = ws.heard[-1]
+    ok = "4852" in json.dumps(tools.get_order()) and any(w in reply for w in ("Gate 2", "गेट 2", "गेट दो", "Gate two"))
+    print("   PASS: saved note read first" if ok else f"   FAIL: expected the saved note, got {reply!r}")
     print("   rider tool order:", ws.tools)
     ws.inbox.put_nowait({"type": "websocket.disconnect"}); await task
     tools.reset()
