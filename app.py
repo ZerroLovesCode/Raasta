@@ -57,6 +57,14 @@ KEYS = {"1": "English", "2": "Hindi"}  # the customer's keypad menu; any other l
 RING_S, RETRY_S = 15, 10  # no answer after 15 s -> WhatsApp -> retry after 10 s (about 2 min in production)
 rider = {}  # the rider's open browser socket + Live session, so customer updates can be relayed into it
 watcher = None  # the running no-answer timer for the current call
+latencies = []  # per-turn ms reported by the browsers, for the ops dashboard. shortcut: in memory, last 200 only
+
+
+def record_latency(ms):
+    """Keep a browser-reported turn latency if it is a plausible number (it comes from the client)."""
+    if isinstance(ms, (int, float)) and not isinstance(ms, bool) and 0 < ms < 60000:
+        latencies.append(round(ms))
+        del latencies[:-200]
 
 
 def live_config(system_prompt, tool_decls, language=None):
@@ -156,6 +164,7 @@ async def bridge(ws: WebSocket, session, muted=lambda: False):
                 event = json.loads(msg["text"])
                 if event.get("type") == "latency":
                     log.info("turn latency %s ms", event.get("ms"))
+                    record_latency(event.get("ms"))
                 elif event.get("type") == "key" and event.get("digit") in KEYS:
                     await say(session, f"[KEY {event['digit']} = {KEYS[event['digit']]}]")
 
@@ -268,6 +277,11 @@ def ops_page():
     return FileResponse("static/ops.html")
 
 
+@app.get("/demo")
+def demo_page():
+    return FileResponse("static/demo.html")
+
+
 @app.post("/api/decline")
 def decline():
     if tools.call.get("status") == "ringing":
@@ -288,10 +302,12 @@ async def approve(body: dict):
 
 @app.get("/api/state")
 def state():
-    return {**tools.db, "next": tools.get_order(), "call": tools.call}
+    avg = round(sum(latencies) / len(latencies)) if latencies else None
+    return {**tools.db, "next": tools.get_order(), "call": tools.call, "latency": {"avg": avg, "turns": len(latencies)}}
 
 
 @app.post("/api/reset")
 def reset():
     tools.reset()
+    latencies.clear()
     return state()

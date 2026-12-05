@@ -3,69 +3,69 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B1A3A">
+<meta name="theme-color" content="#0B0D12">
 <title>Raasta</title>
 <link rel="stylesheet" href="/static/brand.css">
 <style>
-  body { --w: 620px; }
-  .hero { background: var(--navy); color: #fff; padding: 8px 16px 28px; }
-  .hero .in { max-width: var(--w); margin: 0 auto; }
-  .hero h1 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -.02em; }
-  .hero h1 em { font-style: normal; color: #F2B8C2; }
-  .hero p { margin: 10px 0 0; color: #ffffffc4; font-size: 16px; }
-  .pages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .pages a { display: grid; gap: 2px; text-decoration: none; color: #fff; border-radius: 16px; padding: 16px 14px;
-             font-weight: 800; font-size: 18px; }
-  .pages a small { font-weight: 500; font-size: 13px; opacity: .85; }
-  .rider { background: var(--blue); } .customer { background: var(--maroon); } .ops { background: #233A6B; }
-  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: step; }
-  li { counter-increment: step; display: grid; grid-template-columns: 30px 1fr; gap: 12px; line-height: 1.5; }
-  li::before { content: counter(step); width: 30px; height: 30px; border-radius: 50%; background: var(--navy); color: #fff;
+  body { background: radial-gradient(1100px 520px at 70% -10%, #2A1E12, var(--ink) 70%); min-height: 100vh; }
+  .wrap { max-width: 680px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 18px 48px; }
+  h1 { margin: 44px 0 0; font-size: clamp(32px, 7vw, 48px); line-height: 1.04; letter-spacing: -.035em; font-weight: 800; }
+  h1 em { font-style: normal; color: var(--marigold); }
+  .lede { margin: 14px 0 0; color: var(--muted); font-size: 17px; max-width: 560px; }
+  .go { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 10px; margin: 30px 0 34px; }
+  .go a { display: grid; gap: 2px; text-decoration: none; color: var(--text); border-radius: 16px; padding: 14px;
+          background: var(--ink-2); border: 1px solid var(--line); font-weight: 700; font-size: 17px; }
+  .go a small { font-weight: 400; font-size: 13px; color: var(--muted); }
+  .go a.demo { background: var(--marigold); border-color: var(--marigold); color: var(--ink); }
+  .go a.demo small { color: #0B0D12B0; }
+  h2 { margin: 0 0 14px; font-size: 13px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; counter-reset: step; }
+  li { counter-increment: step; display: grid; grid-template-columns: 30px 1fr; gap: 12px; line-height: 1.5; color: #D9D6CF; }
+  li::before { content: counter(step); width: 30px; height: 30px; border-radius: 50%; background: var(--ink-3); color: var(--marigold);
                display: grid; place-items: center; font-weight: 700; font-size: 14px; }
-  q { font-style: normal; font-weight: 600; color: var(--maroon); background: #F7E6E9; border-radius: 6px; padding: 0 5px; }
-  q::before, q::after { content: ""; }
-  .reset { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  #reset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; background: #fff; color: var(--navy); font-weight: 600; }
-  #resetMsg { color: var(--green); font-weight: 600; }
-  @media (max-width: 460px) { .pages { grid-template-columns: 1fr; } .hero h1 { font-size: 26px; } }
+  li b { color: var(--text); }
+  q { quotes: none; font-weight: 600; color: var(--marigold); }
+  .reset { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 34px; padding-top: 22px; border-top: 1px solid var(--line); }
+  #reset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; background: var(--ink-2); font-weight: 600; }
+  #resetMsg { color: var(--go); font-weight: 600; }
+  @media (max-width: 560px) { .go { grid-template-columns: repeat(3, 1fr); } .go a.demo { grid-column: 1 / -1; }
+    .go a { padding: 12px; font-size: 16px; } }
 </style>
 </head>
 <body>
-<header class="topbar"><div class="in"><span class="wordmark"><i></i>Raasta</span><span class="role">Prototype</span></div></header>
-<section class="hero"><div class="in">
+<div class="wrap">
+  <span class="wordmark"><i></i>Raasta</span>
   <h1>Hands-free voice copilot for <em>delivery riders</em>.</h1>
-  <p>The rider says one short Hindi command. Raasta phones the customer in their own language, gets the gate and floor,
-    checks the fleet rules, and reads back one line.</p>
-</div></section>
-<main>
-  <nav class="pages" aria-label="Demo pages">
-    <a class="page rider" href="/rider">Rider<small>the rider's app</small></a>
-    <a class="page customer" href="/customer">Customer<small>second tab or phone</small></a>
-    <a class="page ops" href="/ops">Ops<small>supervisor approvals</small></a>
+  <p class="lede">The rider says one short Hindi command. Raasta phones the customer in their own language, gets the gate
+    and floor, checks the fleet rules, and reads back one line.</p>
+
+  <nav class="go" aria-label="Demo pages">
+    <a class="page demo" href="/demo">Demo view<small>all three on one screen</small></a>
+    <a class="page" href="/rider">Rider<small>rider's app</small></a>
+    <a class="page" href="/customer">Customer<small>tab or phone</small></a>
+    <a class="page" href="/ops">Ops<small>supervisor</small></a>
   </nav>
 
-  <section class="card">
-    <h2 class="label">How to try it</h2>
-    <ol>
-      <li><span><b>Wear earphones</b>, so the agent never hears its own voice.</span></li>
-      <li><span>Open <b>Rider</b> and tap the mic. Say <q>Agla order kya hai?</q>, then <q>Customer ko call karo, gate pucho</q>.</span></li>
-      <li><span>Open <b>Customer</b> in a second tab, or open this same link on your phone. When it rings, tap Answer,
-        then <b>tap 1 / 2 or just speak any language</b> and give directions: gate, landmark, floor.</span></li>
-      <li><span>Back on Rider, hear the one-line summary. Say <q>4821 deliver ho gaya</q>, then <q>Agla order kya hai?</q>:
-        order #4835 is Arjun, cash on delivery, at a different address.</span></li>
-      <li><span>Ask Raasta to call Arjun and tap <b>Decline</b> twice. Cash on delivery can't be left with security, so
-        Raasta asks the supervisor: <b>open Ops to approve exceptions</b>.</span></li>
-      <li><span>Ask for the next order: #4852 is Priya again, at the same address. The rider hears her saved directions
-        before arriving, and when Raasta calls, Priya hears them read back in her language and only confirms or
-        changes them.</span></li>
-    </ol>
-  </section>
+  <h2>How to try it</h2>
+  <ol>
+    <li><span><b>Wear earphones</b>, so the agent never hears its own voice. On a laptop, open <b>Demo view</b>; or open
+      Rider here and Customer on your phone with this same link.</span></li>
+    <li><span>On Rider, tap the orb. Say <q>Agla order kya hai?</q>, then <q>Customer ko call karo, gate pucho</q>.</span></li>
+    <li><span>On Customer, tap Answer, then <b>tap 1 / 2 or just speak any language</b> and give directions: gate,
+      landmark, floor.</span></li>
+    <li><span>Rider hears a one-line summary. Say <q>4821 deliver ho gaya</q>, then <q>Agla order kya hai?</q>: #4835 is
+      Arjun, cash on delivery, at a different address.</span></li>
+    <li><span>Ask Raasta to call Arjun and tap <b>Decline</b> twice. Cash on delivery can't be left with security, so
+      Raasta asks the supervisor: <b>open Ops to approve exceptions</b>.</span></li>
+    <li><span>Ask for the next order: #4852 is Priya again, at the same address. The rider hears her saved directions
+      first, and Priya only confirms or changes them, in her language.</span></li>
+  </ol>
 
-  <section class="card reset">
+  <div class="reset">
     <button id="reset">Reset demo</button><span id="resetMsg" role="status"></span>
     <span class="muted" style="font-size:14px">Restores all three orders and clears notes, so the next reviewer starts fresh.</span>
-  </section>
-</main>
+  </div>
+</div>
 <script>
 // Carry this page's access link (?k=…) to every page and call.
 for (const a of document.querySelectorAll("a.page")) a.href += location.search;

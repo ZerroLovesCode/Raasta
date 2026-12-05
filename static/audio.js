@@ -1,6 +1,7 @@
 // Shared by the rider and customer pages: mic → server, server audio → speakers, per-turn latency.
 // on.event(ev) gets every JSON event; on.latency(ms) fires on the first audio chunk of each reply;
 // on.speaking(bool) fires when the agent's audio starts and stops playing.
+// The returned analyser (agent audio) and micLevel() (rider's mic RMS) are for visuals only.
 async function startVoice(path, on) {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}${location.search}`);
   ws.binaryType = "arraybuffer";
@@ -9,6 +10,9 @@ async function startVoice(path, on) {
   // Playback: 24 kHz PCM chunks scheduled back to back.
   const out = new AudioContext({ sampleRate: 24000 });
   await out.resume();
+  const analyser = out.createAnalyser(); // sits between the player and the speakers, for the voice orb
+  analyser.fftSize = 256;
+  analyser.connect(out.destination);
   let playHead = 0, sources = [];
   function play(buf) {
     const pcm = new Int16Array(buf), f = new Float32Array(pcm.length);
@@ -17,7 +21,7 @@ async function startVoice(path, on) {
     audioBuf.copyToChannel(f, 0);
     const src = out.createBufferSource();
     src.buffer = audioBuf;
-    src.connect(out.destination);
+    src.connect(analyser);
     playHead = Math.max(out.currentTime, playHead);
     src.start(playHead);
     playHead += audioBuf.duration;
@@ -33,8 +37,9 @@ async function startVoice(path, on) {
 
   // Latency: time from the end of the user's speech to the first reply audio.
   // Speech = louder than 3x an adaptive noise floor, so steady street noise doesn't count as talking.
-  let floor = 0.005, lastSpeech = 0, newTurn = true;
+  let floor = 0.005, lastSpeech = 0, newTurn = true, micRms = 0;
   function onMicChunk(rms) {
+    micRms = rms;
     floor = rms < floor ? Math.max(rms, 0.002) : floor * 1.002; // drops fast, rises slowly (~2x in 14 s)
     if (rms > floor * 3 && rms > 0.01) lastSpeech = performance.now();
   }
@@ -92,5 +97,7 @@ async function startVoice(path, on) {
   return {
     stop() { ws.close(); },
     send(event) { ws.send(JSON.stringify(event)); }, // JSON control events, e.g. the customer's keypad press
+    analyser,
+    micLevel: () => micRms,
   };
 }

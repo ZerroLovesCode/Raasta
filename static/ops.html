@@ -3,59 +3,101 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B1A3A">
+<meta name="theme-color" content="#0B0D12">
 <title>Raasta · Supervisor</title>
 <link rel="stylesheet" href="/static/brand.css">
 <style>
-  body { --w: 960px; }
-  .head h1 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
-  .head .sub { margin-top: 2px; font-size: 13px; color: var(--muted); }
-  .head .sub b { color: var(--blue); font-weight: 600; }
+  body { background: radial-gradient(1000px 500px at 80% -10%, #1A2030, var(--ink)); min-height: 100vh; }
+  .top { max-width: 1180px; margin: 0 auto; padding: max(18px, env(safe-area-inset-top)) 20px 6px; display: flex;
+         flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .top h1 { margin: 0; font-size: 17px; font-weight: 600; color: var(--muted); }
+  .top .ge { margin-left: auto; font-size: 13px; color: var(--muted); }
+  .top .ge b { color: var(--text); font-weight: 600; }
+  #live { background: #FFB02024; color: var(--marigold); }
+  #live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  main { max-width: 1180px; margin: 0 auto; padding: 12px 20px 40px; display: grid; gap: 16px; }
+  main > * { min-width: 0; }
+  h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 
-  #approvalsCard { border-top: 5px solid var(--maroon); }
-  #approvalsCard h2 { display: flex; align-items: center; gap: 8px; }
-  #pending { background: var(--maroon); color: #fff; border-radius: 999px; padding: 1px 9px; font-size: 12px; letter-spacing: 0; }
-  #pending.zero { background: var(--line); color: var(--muted); }
-  .approval { border-radius: 14px; padding: 14px 16px; margin-top: 10px; background: var(--amber-bg);
-              border: 1px solid #F3D9A4; }
-  .approval .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .approval .top b { font-size: 18px; }
-  .approval .reason { font-size: 17px; margin: 8px 0 4px; }
-  .approval .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .approval button { border: 0; border-radius: 10px; padding: 11px 16px; background: var(--blue); color: #fff; font-weight: 600; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .kpi { background: var(--ink-2); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
+  .kpi span { font-size: 13px; color: var(--muted); }
+  .kpi b { display: block; font-size: 34px; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .kpi small { color: var(--dim); font-size: 12px; }
+  .kpi.hot { background: linear-gradient(140deg, #FFB0202E, #FF8A0012); border-color: #FFB02066; }
+  .kpi.hot b { color: var(--marigold); }
+
+  .grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 16px; align-items: start; }
+  .grid > * { min-width: 0; }
+  .col { display: grid; gap: 16px; }
+  .panel { background: var(--ink-2); border: 1px solid var(--line); border-radius: 20px; padding: 16px 18px; }
+
+  /* Pending approvals: bold action cards */
+  .approval { border-radius: 18px; padding: 18px; background: linear-gradient(150deg, #2A2012, #1A1712);
+              border: 1px solid #FFB0204D; box-shadow: 0 10px 40px #FFB02012; }
+  .approval + .approval { margin-top: 12px; }
+  .approval .who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; color: var(--muted); }
+  .approval .who b { color: var(--text); font-size: 17px; }
+  .approval .reason { font-size: 21px; font-weight: 600; line-height: 1.3; margin: 10px 0 4px; }
+  .approval small { display: block; color: var(--marigold); font-size: 13px; }
+  .approval .opts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .approval button { border-radius: 12px; padding: 12px 18px; font-weight: 600; border: 1px solid var(--line);
+                     background: var(--ink-3); color: var(--text); }
+  .approval button:first-child { background: var(--marigold); border-color: var(--marigold); color: var(--ink); }
   .approval button:disabled { opacity: .5; }
-  .approval small { display: block; color: var(--amber); margin-top: 8px; font-size: 13px; }
-  .approval.done { background: #E6F4EA; border-color: #BFE3C9; padding: 10px 14px; }
-  .approval.done .top b { font-size: 15px; }
-  .approval.done .reason { font-size: 14px; color: var(--muted); }
+  .clear { display: flex; align-items: center; gap: 12px; color: var(--muted); padding: 6px 0; }
+  .clear::before { content: "✓"; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+                   background: #2BD46F1F; color: var(--go); font-weight: 700; }
+  .error { color: var(--stop); font-weight: 600; }
+  .error:empty { display: none; }
 
-  .table { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  td, th { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  tr:last-child td { border-bottom: 0; }
-  td:last-child { min-width: 200px; } /* note / message text: scroll sideways on phones instead of a thin column */
-  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
-  .empty { color: var(--muted); font-size: 14px; }
-  .error { color: var(--red); font-weight: 600; }
-  @media (min-width: 820px) { .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; } }
+  /* Route */
+  .stop { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 0;
+          border-top: 1px solid var(--line); }
+  .stop:first-child { border-top: 0; padding-top: 2px; }
+  .stop .id { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .stop .name { font-weight: 600; }
+  .stop .note { grid-column: 2 / 4; color: var(--muted); font-size: 13px; }
+  .st-delivered { background: #2BD46F1F; color: var(--go); }
+  .st-attempt_failed { background: #F0443A1F; color: #FF7A70; }
+  .st-out_for_delivery { background: #FFB0201C; color: var(--marigold); }
+
+  /* Activity feed */
+  .item { display: grid; grid-template-columns: 12px 1fr auto; gap: 2px 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .item:first-child { border-top: 0; padding-top: 2px; }
+  .item i { width: 9px; height: 9px; border-radius: 50%; margin-top: 7px; background: var(--dim); }
+  .item.msg i { background: #25D366; } .item.ask i { background: var(--marigold); } .item.ok i { background: var(--go); }
+  .item.fail i { background: var(--stop); }
+  .item b { font-weight: 600; }
+  .item time { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .item p { grid-column: 2 / 4; margin: 0; color: var(--muted); font-size: 13px; }
+  .empty { color: var(--dim); font-size: 14px; }
+
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .kpis { grid-template-columns: 1fr 1fr; } .top .ge { margin-left: 0; } }
 </style>
 </head>
 <body>
-<header class="topbar"><div class="in"><span class="wordmark"><i></i>Raasta</span><span class="role">Supervisor</span></div></header>
+<header class="top">
+  <span class="wordmark"><i></i>Raasta</span>
+  <h1>Supervisor console</h1>
+  <span class="chip" id="live" hidden></span>
+  <span class="ge">In production this runs in <b>Gemini Enterprise</b></span>
+</header>
 <main>
-  <div class="head">
-    <h1>Fleet exceptions</h1>
-    <div class="sub">In production these requests go to the supervisor in <b>Gemini Enterprise</b>.</div>
-  </div>
-  <section class="card" id="approvalsCard">
-    <h2 class="label">Pending approvals <span id="pending" class="zero">0</span></h2>
-    <div id="opsError" class="error" role="alert"></div>
-    <div id="approvals" aria-live="polite"></div>
+  <section class="kpis">
+    <div class="kpi"><span>Avg response time</span><b id="kLat">—</b><small id="kLatN">no voice turns yet</small></div>
+    <div class="kpi" id="kPendTile"><span>Pending approvals</span><b id="pending">0</b><small>exceptions waiting</small></div>
+    <div class="kpi"><span>Failed attempts</span><b id="kFail">0</b><small>logged with a reason</small></div>
+    <div class="kpi"><span>Messages sent</span><b id="kMsg">0</b><small>WhatsApp to customers</small></div>
   </section>
-  <section class="card"><h2 class="label">Orders</h2><div class="table" id="orders"></div></section>
-  <div class="two">
-    <section class="card"><h2 class="label">Failed attempts</h2><div class="table" id="attempts"></div></section>
-    <section class="card"><h2 class="label">Messages sent</h2><div class="table" id="messages"></div></section>
+  <div class="grid">
+    <div class="col">
+      <section class="panel"><h2>Needs your decision</h2><div id="opsError" class="error" role="alert"></div><div id="approvals" aria-live="polite"></div></section>
+      <section class="panel"><h2>Today's route</h2><div id="orders"></div></section>
+    </div>
+    <section class="panel"><h2>Activity</h2><div id="feed"></div></section>
   </div>
 </main>
 
@@ -65,12 +107,8 @@ const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const label = (o) => o.replaceAll("_", " ");
 const pay = (o) => (o.payment === "COD" ? `COD ₹${o.cod_amount.toLocaleString("en-IN")}` : "Prepaid");
 const note = (n) => (n ? [n.gate, n.landmark, n.floor, n.if_no_answer && `if no answer: ${n.if_no_answer}`].filter(Boolean).join(" · ") : "");
-
-function table(rows, cols) {
-  if (!rows.length) return `<div class="empty">None yet.</div>`;
-  return `<table><tr>${cols.map(([h]) => `<th>${h}</th>`).join("")}</tr>${rows
-    .map((r) => `<tr>${cols.map(([, f]) => `<td>${esc(f(r))}</td>`).join("")}</tr>`).join("")}</table>`;
-}
+const hhmm = (iso) => (iso || "").slice(11, 16);
+const LIVE = { ringing: "Ringing", declined: "Declined", waiting: "WhatsApp sent, retrying", connected: "On call" };
 
 let last = "";
 async function refresh() {
@@ -79,27 +117,51 @@ async function refresh() {
   last = text;
   const s = JSON.parse(text);
   const byId = Object.fromEntries(s.orders.map((o) => [o.id, o]));
+  const pending = [...s.approvals].reverse().filter((a) => a.status === "pending");
 
-  const newest = [...s.approvals].reverse();
-  const pending = newest.filter((a) => a.status === "pending");
+  // KPIs
+  $("kLat").textContent = s.latency?.avg ? `${s.latency.avg} ms` : "—";
+  $("kLatN").textContent = s.latency?.turns ? `over ${s.latency.turns} voice turns` : "no voice turns yet";
   $("pending").textContent = pending.length;
-  $("pending").className = pending.length ? "" : "zero";
-  $("approvals").innerHTML = newest.length ? [...pending, ...newest.filter((a) => a.status !== "pending")].map((a) => {
-    const o = byId[a.order_id];
-    const top = `<div class="top"><b>Order #${esc(a.order_id)}</b><span class="pill${o.payment === "COD" ? " cod" : ""}">${esc(pay(o))}</span>
-      <span class="muted">${esc(o.customer)}</span></div><div class="reason">${esc(a.reason)}</div>`;
-    if (a.status !== "pending") return `<div class="approval done">${top}✓ Approved: <b>${esc(label(a.decision))}</b></div>`;
-    const blocked = a.options.includes("leave_with_security") ? "" : `<small>Leave with security is blocked by the fleet rules (COD / fragile).</small>`;
-    return `<div class="approval">${top}<div class="opts">${a.options
-      .map((opt) => `<button data-id="${esc(a.id)}" data-opt="${esc(opt)}">Approve ${esc(label(opt))}</button>`).join("")}</div>${blocked}</div>`;
-  }).join("") : `<div class="empty">No requests. Exceptions from riders appear here.</div>`;
+  $("kPendTile").classList.toggle("hot", pending.length > 0);
+  $("kFail").textContent = s.attempts.length;
+  $("kMsg").textContent = s.messages.length;
 
-  $("orders").innerHTML = table(s.orders, [["Order", (o) => "#" + o.id], ["Customer", (o) => o.customer],
-    ["Payment", pay], ["Status", (o) => label(o.status)], ["Note", (o) => note(s.addresses[o.address_id].note)]]);
-  $("attempts").innerHTML = table(s.attempts, [["Time", (a) => a.at.slice(11, 16)], ["Order", (a) => "#" + a.order_id],
-    ["Reason", (a) => a.reason], ["Decision", (a) => label(a.decision || "")]]);
-  $("messages").innerHTML = table(s.messages, [["Time", (m) => m.at.slice(11, 16)], ["To", (m) => `${m.to} (${m.channel})`],
-    ["Message", (m) => m.text]]);
+  // Live call
+  const liveCall = LIVE[s.call?.status] && byId[s.call.order_id];
+  $("live").hidden = !liveCall;
+  if (liveCall) $("live").textContent = `${LIVE[s.call.status]} · ${liveCall.customer} #${liveCall.id}`;
+
+  // Pending approvals
+  $("approvals").innerHTML = pending.length ? pending.map((a) => {
+    const o = byId[a.order_id];
+    const blocked = a.options.includes("leave_with_security") ? "" : `<small>Fleet rule: COD / fragile can't be left with security.</small>`;
+    return `<div class="approval"><div class="who"><b>${esc(o.customer)}</b> #${esc(a.order_id)}
+        <span class="chip${o.payment === "COD" ? " accent" : ""}">${esc(pay(o))}</span></div>
+      <div class="reason">${esc(a.reason)}</div>${blocked}
+      <div class="opts">${a.options.map((opt) =>
+        `<button data-id="${esc(a.id)}" data-opt="${esc(opt)}">Approve ${esc(label(opt))}</button>`).join("")}</div></div>`;
+  }).join("") : `<div class="clear">All clear. Exceptions from riders appear here.</div>`;
+
+  // Route
+  $("orders").innerHTML = s.orders.map((o) => `<div class="stop"><span class="id">#${esc(o.id)}</span>
+      <span><span class="name">${esc(o.customer)}</span> <span class="muted">· ${esc(pay(o))}</span></span>
+      <span class="chip st-${esc(o.status)}">${esc(label(o.status))}</span>
+      <span class="note">${esc(note(s.addresses[o.address_id].note) || s.addresses[o.address_id].text)}</span></div>`).join("");
+
+  // Activity feed, newest first
+  const ev = [];
+  for (const m of s.messages) ev.push({ at: m.at, k: "msg", t: `WhatsApp sent to ${m.to}`, d: m.text });
+  for (const a of s.approvals) {
+    ev.push({ at: a.at, k: "ask", t: `Approval requested · #${a.order_id}`, d: a.reason });
+    if (a.decided_at) ev.push({ at: a.decided_at, k: "ok", t: `Supervisor approved ${label(a.decision)} · #${a.order_id}`, d: "" });
+  }
+  for (const f of s.attempts) ev.push({ at: f.at, k: "fail", t: `Failed attempt logged · #${f.order_id}`,
+                                        d: `${f.reason}${f.decision ? ` → ${label(f.decision)}` : ""}` });
+  ev.sort((x, y) => y.at.localeCompare(x.at));
+  $("feed").innerHTML = ev.length ? ev.map((e) => `<div class="item ${e.k}"><i></i><b>${esc(e.t)}</b><time>${esc(hhmm(e.at))}</time>
+      ${e.d ? `<p>${esc(e.d)}</p>` : ""}</div>`).join("")
+    : `<div class="empty">Quiet so far. Missed calls, WhatsApps, approvals and failed attempts show up here.</div>`;
 }
 
 $("approvals").onclick = async (e) => {

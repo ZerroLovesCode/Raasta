@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0B0D12">
+<title>Raasta · Live demo</title>
+<link rel="stylesheet" href="/static/brand.css">
+<style>
+  /* One screen for recording: rider phone, customer phone and the supervisor console. */
+  :root { --s: 1; }
+  body { height: 100vh; overflow: hidden; display: flex; flex-direction: column;
+         background: radial-gradient(1400px 700px at 50% -20%, #1C2230, var(--ink)); }
+  header { display: flex; align-items: center; gap: 14px; padding: 14px 24px 0; }
+  header .title { font-size: 15px; color: var(--muted); }
+  header .hint { margin-left: auto; font-size: 13px; color: var(--muted); }
+  #reset { border: 1px solid var(--line); background: var(--ink-2); border-radius: 10px; padding: 7px 12px; font-size: 13px; }
+  .stage { flex: 1; display: flex; justify-content: center; align-items: flex-start; gap: 28px; padding: 14px 24px 0; min-height: 0; }
+  figure { margin: 0; display: grid; justify-items: center; gap: 8px; }
+  figcaption { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  figcaption b { color: var(--marigold); font-weight: 600; }
+  .slot { width: calc(412px * var(--s)); height: calc(866px * var(--s)); }
+  .frame { width: 412px; height: 866px; transform: scale(var(--s)); transform-origin: top left; border-radius: 54px;
+           border: 11px solid #04050A; box-shadow: 0 0 0 1.5px #2F3542, 0 40px 90px #000C; overflow: hidden; background: var(--ink); }
+  .frame iframe { width: 390px; height: 844px; border: 0; display: block; }
+  .ops { flex: 1; max-width: 900px; min-width: 360px; justify-items: stretch; }
+  .win { height: calc(866px * var(--s)); border-radius: 22px; overflow: hidden; border: 1px solid #2F3542;
+         box-shadow: 0 40px 90px #000A; }
+  .win iframe { width: 100%; height: 100%; border: 0; display: block; }
+</style>
+</head>
+<body>
+<header>
+  <span class="wordmark"><i></i>Raasta</span>
+  <span class="title">Live demo</span>
+  <span class="hint">Wear earphones · tap the orb to start · answer on the customer phone</span>
+  <button id="reset">Reset demo</button>
+</header>
+<div class="stage">
+  <figure><div class="slot"><div class="frame"><iframe data-src="/rider" title="Rider app" allow="microphone; autoplay"></iframe></div></div>
+    <figcaption>Rider · <b>Hindi</b></figcaption></figure>
+  <figure><div class="slot"><div class="frame"><iframe data-src="/customer" title="Customer phone" allow="microphone; autoplay"></iframe></div></div>
+    <figcaption>Customer · <b>any language</b></figcaption></figure>
+  <figure class="ops"><div class="win"><iframe data-src="/ops" title="Supervisor console"></iframe></div>
+    <figcaption>Supervisor</figcaption></figure>
+</div>
+<script>
+// Carry the access link (?k=…) into every frame.
+for (const f of document.querySelectorAll("iframe")) f.src = f.dataset.src + location.search;
+// Scale the phones to fit the window height.
+const fit = () => document.documentElement.style.setProperty("--s", Math.min(1, (innerHeight - 110) / 866).toFixed(3));
+addEventListener("resize", fit); fit();
+document.getElementById("reset").onclick = async () => {
+  await fetch("/api/reset" + location.search, { method: "POST" });
+  location.reload();
+};
+</script>
+</body>
+</html>

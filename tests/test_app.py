@@ -69,3 +69,13 @@ def test_access_token_guards_pages_api_and_websockets(monkeypatch):
     with pytest.raises(WebSocketDisconnect):
         with c.websocket_connect("/ws/rider?k=wrong") as ws:
             ws.receive_json()
+
+
+def test_latency_kept_only_when_plausible_and_averaged():
+    app.latencies.clear()
+    for ms in (700, 900, "999", -5, True, 10**9, None):
+        app.record_latency(ms)
+    assert app.latencies == [700, 900]
+    assert app.state()["latency"] == {"avg": 800, "turns": 2}
+    app.reset()
+    assert app.state()["latency"] == {"avg": None, "turns": 0}

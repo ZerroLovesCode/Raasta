@@ -3,64 +3,82 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B1A3A">
+<meta name="theme-color" content="#0B0D12">
 <title>Raasta · Rider</title>
 <link rel="stylesheet" href="/static/brand.css">
 <style>
-  /* State hero: one glance tells the rider what Raasta is doing. */
-  .hero { background: var(--navy); color: #fff; border-radius: 22px; padding: 20px; display: flex; align-items: center;
-          gap: 18px; --tone: #5E6779; }
-  .hero[data-state="listening"] { --tone: var(--blue); }
-  .hero[data-state="speaking"] { --tone: #C2394F; }
-  .hero[data-state="calling"] { --tone: #E8A317; }
-  .hero[data-state="oncall"] { --tone: #1E9E4A; }
-  #start { width: 84px; height: 84px; flex: none; border-radius: 50%; border: 0; background: var(--tone); color: #fff;
-           display: grid; place-items: center; box-shadow: 0 0 0 6px #ffffff14; transition: background .2s; }
-  .hero:not([data-state="off"]) #start { animation: pulse 1.8s infinite; }
-  @keyframes pulse { 50% { box-shadow: 0 0 0 14px #ffffff10; } }
-  #state { font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
-  #state::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 10px;
-                   vertical-align: middle; background: var(--tone); }
-  #status { margin-top: 6px; color: #ffffffb8; font-size: 14px; }
+  .device { background: radial-gradient(120% 60% at 50% 0%, #161B26 0%, var(--ink) 60%); }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+         padding: max(14px, env(safe-area-inset-top)) 18px 6px; }
+  @media (min-width: 720px) { .bar { padding-top: 50px; } } /* clear the camera island */
+  .bar .chips { display: flex; gap: 6px; }
+  #latency.ok { color: var(--go); } #latency.slow { color: var(--stop); }
+  #history { color: var(--muted); font-weight: 500; }
+  #touches { color: var(--go); }
 
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .stat .big { font-size: 34px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1.1; }
-  #latency.ok { color: var(--green); } #latency.slow { color: var(--red); }
-  #touches { color: var(--green); }
-  .stat .muted { font-size: 13px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  /* Order: the one thing the rider must read at a glance */
+  .order { padding: 14px 22px 0; }
+  .kicker { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--marigold); }
+  #orderBody .who { font-size: 38px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; margin-top: 4px; }
+  #orderBody .meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 8px; }
+  #orderBody .addr { color: var(--muted); font-size: 14px; line-height: 1.35; }
+  #note { margin-top: 12px; padding: 12px 14px; border-radius: 16px; background: var(--ink-3); }
+  #note.has { background: linear-gradient(135deg, #FFB02026, #FF8A0014); }
+  #noteBody .dir { display: flex; gap: 10px; align-items: flex-start; font-size: 20px; font-weight: 700; line-height: 1.25; }
+  #noteBody .dir svg { flex: none; margin-top: 2px; color: var(--marigold); }
+  #noteBody .fallback { margin: 6px 0 0 30px; color: var(--muted); font-size: 13px; }
+  #noteBody .none { color: var(--dim); font-size: 14px; }
 
-  #orderBody .id { font-size: 22px; font-weight: 800; }
-  #orderBody .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-  #note { border-left: 5px solid var(--maroon); }
-  #note.has { background: #FBF4F5; }
-  #noteBody .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  #noteBody .chip { background: var(--maroon); color: #fff; border-radius: 10px; padding: 6px 12px; font-weight: 700; font-size: 17px; }
-  #noteBody .fallback { margin-top: 8px; font-size: 14px; }
-  .convo .log { max-height: 180px; font-size: 13px; }
+  /* Voice orb */
+  .hero { flex: 1; display: grid; place-content: center; justify-items: center; gap: 6px; padding: 8px 0; min-height: 0; }
+  #start { position: relative; width: min(64vw, 250px); aspect-ratio: 1; border: 0; padding: 0; background: none;
+           border-radius: 50%; -webkit-tap-highlight-color: transparent; }
+  #orb { width: 100%; height: 100%; display: block; }
+  #start .icon { position: absolute; z-index: 1; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px;
+                 color: #fff; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .hero[data-state="off"] #start .icon.mic, .hero[data-state="oncall"] #start .icon.phone { opacity: .95; }
+  #state { font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+  .hero[data-state="oncall"] #state { color: #F08A9B; }
+  #status { color: var(--muted); font-size: 14px; text-align: center; padding: 0 24px; }
+
+  /* Live captions, like subtitles */
+  .captions { padding: 0 22px max(22px, env(safe-area-inset-bottom)); min-height: 120px; display: grid; align-content: end; gap: 6px; }
+  #tick { font: 12px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--dim);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #log { display: grid; gap: 4px; }
+  #log > :not(:nth-last-child(-n+2)) { display: none; } /* only the latest two lines, like subtitles */
+  #log .user { color: var(--muted); font-size: 15px; }
+  #log .agent { color: var(--text); font-size: 19px; font-weight: 500; line-height: 1.3; }
 </style>
 </head>
-<body>
-<header class="topbar"><div class="in"><span class="wordmark"><i></i>Raasta</span><span class="role">Rider</span></div></header>
-<main>
+<body class="app">
+<div class="device">
+  <header class="bar">
+    <span class="wordmark"><i></i>Raasta</span>
+    <span class="chips">
+      <span class="chip" title="Response time: end of your speech to Raasta's first audio">⚡ <span id="latency">—</span> <span id="history"></span></span>
+      <span class="chip" title="Screen taps since the shift started"><b id="touches">0</b> touches</span>
+    </span>
+  </header>
+
+  <section class="order" id="order">
+    <div class="kicker">Now delivering</div>
+    <div id="orderBody">Loading…</div>
+    <div id="note"><div id="noteBody"></div></div>
+  </section>
+
   <section class="hero" id="hero" data-state="off">
     <button id="start" aria-label="Start listening">
-      <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>
+      <canvas id="orb"></canvas>
+      <svg class="icon mic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>
+      <svg class="icon phone" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1L6.6 10.8Z"/></svg>
     </button>
-    <div>
-      <div id="state" aria-live="polite">Off shift</div>
-      <div id="status">Tap once to start your shift</div>
-    </div>
+    <div id="state" aria-live="polite">Off shift</div>
+    <div id="status">Tap the orb to start your shift</div>
   </section>
 
-  <section class="stats">
-    <div class="card stat"><h2 class="label">Response time</h2><div class="big" id="latency">—</div><div class="muted" id="history">per voice turn</div></div>
-    <div class="card stat"><h2 class="label">Phone touches</h2><div class="big" id="touches">0</div><div class="muted">since shift start</div></div>
-  </section>
-
-  <section class="card" id="order"><h2 class="label">Current order</h2><div id="orderBody">Loading…</div></section>
-  <section class="card" id="note"><h2 class="label">Delivery note</h2><div id="noteBody">No saved note for this address yet.</div></section>
-  <section class="card convo"><h2 class="label">Conversation</h2><div id="log" class="log" aria-live="polite"></div></section>
-</main>
+  <section class="captions"><div id="tick"></div><div id="log" aria-live="polite"></div></section>
+</div>
 
 <script src="/static/audio.js"></script>
 <script>
@@ -68,54 +86,56 @@ const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const latencies = [];
 let voice = null, lastRole = null, lastLine = null;
-let live = false, speaking = false, callStatus = "", touches = 0;
+let live = false, speaking = false, callStatus = "", touches = 0, customer = "customer";
 
-const STATES = { off: "Off shift", listening: "Listening", speaking: "Speaking",
-                 calling: "Calling customer…", oncall: "On call with customer" };
+function stateLabel(s) {
+  return { off: "Off shift", listening: "Listening", speaking: "Speaking",
+           calling: `Calling ${customer}…`, oncall: `On call with ${customer}` }[s];
+}
 function renderState() {
   const s = !live ? "off" : callStatus === "connected" ? "oncall" : speaking ? "speaking"
     : ["ringing", "declined", "waiting"].includes(callStatus) ? "calling" : "listening";
   $("hero").dataset.state = s;
-  $("state").textContent = STATES[s];
+  $("state").textContent = stateLabel(s);
 }
 
+const PIN = `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z"/></svg>`;
 function renderOrder(o) {
   if (!o || o.error) { $("orderBody").textContent = o?.error || "No order"; return; }
-  const pay = o.payment === "COD" ? `<span class="pill cod">COD ₹${o.cod_amount.toLocaleString("en-IN")}</span>` : `<span class="pill">Prepaid</span>`;
-  $("orderBody").innerHTML = `<div class="id">Order #${esc(o.id)} · ${esc(o.customer)}</div>
-    <div class="row">${pay}<span class="pill">${esc(o.distance_km)} km</span><span class="pill">${esc(o.status.replaceAll("_", " "))}</span></div>
-    <div class="muted">${esc(o.address)}</div>`;
+  customer = o.customer; renderState(); // the call label names the customer
+  const pay = o.payment === "COD" ? `<span class="chip accent">Collect ₹${o.cod_amount.toLocaleString("en-IN")} · COD</span>` : `<span class="chip">Prepaid</span>`;
+  $("orderBody").innerHTML = `<div class="who">${esc(o.customer)}</div>
+    <div class="meta"><span class="chip">#${esc(o.id)}</span>${pay}<span class="chip">${esc(o.distance_km)} km</span>
+      <span class="chip">${esc(o.status.replaceAll("_", " "))}</span></div>
+    <div class="addr">${esc(o.address)}</div>`;
   const n = o.saved_note;
   $("note").classList.toggle("has", !!n);
-  if (!n) { $("noteBody").textContent = "No saved note for this address yet."; return; }
-  const chips = document.createElement("div");
-  chips.className = "chips";
-  for (const t of [n.gate, n.landmark, n.floor].filter(Boolean))
-    chips.append(Object.assign(document.createElement("span"), { className: "chip", textContent: t }));
-  const parts = [chips];
-  if (n.if_no_answer) parts.push(Object.assign(document.createElement("div"), { className: "fallback muted", textContent: `If no answer: ${n.if_no_answer}` }));
-  $("noteBody").replaceChildren(...parts);
+  if (!n) { $("noteBody").innerHTML = `<div class="none">No saved directions for this address yet.</div>`; return; }
+  const dir = [n.gate, n.landmark, n.floor].filter(Boolean).join(" · ") || "Directions saved";
+  $("noteBody").innerHTML = `<div class="dir">${PIN}<span>${esc(dir)}</span></div>`
+    + (n.if_no_answer ? `<div class="fallback">If no answer: ${esc(n.if_no_answer)}</div>` : "");
 }
 
 function addLine(role, text) {
+  // Tool and system events go to the small ticker; speech goes to the captions.
+  if (role === "sys") { $("tick").textContent = text; lastRole = role; return; }
   // Transcripts arrive in fragments: keep appending to the current line until the speaker changes.
-  if (role === lastRole && role !== "sys") { lastLine.textContent += text; }
+  if (role === lastRole) { lastLine.textContent += text; }
   else {
     lastLine = document.createElement("div");
     lastLine.className = role;
-    lastLine.textContent = (role === "user" ? "You: " : role === "agent" ? "Raasta: " : "") + text;
+    lastLine.textContent = text.trimStart();
     $("log").append(lastLine);
     lastRole = role;
   }
-  $("log").scrollTop = $("log").scrollHeight;
 }
 
 function showLatency(ms) {
   latencies.push(ms);
   $("latency").textContent = `${ms} ms`;
-  $("latency").className = "big " + (ms < 1000 ? "ok" : "slow");
+  $("latency").className = ms < 1000 ? "ok" : "slow";
   const avg = Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length);
-  $("history").textContent = `avg ${avg} ms · ${latencies.length} turn${latencies.length > 1 ? "s" : ""}`;
+  $("history").textContent = `· avg ${avg}`;
 }
 
 function onEvent(ev) {
@@ -126,7 +146,7 @@ function onEvent(ev) {
   else if (ev.type === "interrupted") addLine("sys", "✋ interrupted");
   else if (ev.type === "error") { $("status").textContent = `Error: ${ev.message}. Tap to restart.`; }
   else if (ev.type === "closed") {
-    if (!$("status").textContent.startsWith("Error")) $("status").textContent = "Disconnected. Tap to restart."; // keep the error visible
+    if (!$("status").textContent.startsWith("Error")) $("status").textContent = "Disconnected. Tap the orb to restart."; // keep the error visible
     $("start").classList.remove("on"); voice = null;
     live = speaking = false; renderState();
   }
@@ -153,6 +173,64 @@ setInterval(async () => {
   callStatus = (await (await fetch("/api/state" + location.search)).json()).call?.status || "";
   renderState();
 }, 1000);
+
+// The voice orb: breathes and follows the mic while listening, a radial waveform while Raasta speaks,
+// ripples while calling, and a maroon pulse while the rider is on a call with the customer.
+const orb = $("orb"), g = orb.getContext("2d"), bins = new Uint8Array(128);
+const CORE = { off: ["#3B4352", "#1A1F29"], listening: ["#FFD27A", "#FF8A00"], speaking: ["#FFD27A", "#FF8A00"],
+               calling: ["#FFD27A", "#FF8A00"], oncall: ["#EE8A9B", "#7A1B2A"] };
+const TONE = { off: "92,99,114", listening: "255,176,32", speaking: "255,176,32", calling: "255,176,32", oncall: "200,71,94" };
+let micS = 0, outS = 0;
+function draw(now) {
+  requestAnimationFrame(draw);
+  const size = orb.clientWidth, dpr = devicePixelRatio || 1;
+  if (!size) return;
+  if (orb.width !== Math.round(size * dpr)) orb.width = orb.height = Math.round(size * dpr);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, size, size);
+  const st = $("hero").dataset.state, c = size / 2, r0 = size * 0.25, tone = TONE[st];
+  micS += (Math.min((voice?.micLevel() || 0) * 7, 1) - micS) * 0.2;
+  if (voice) voice.analyser.getByteFrequencyData(bins);
+  else bins.fill(0);
+  const out = bins.slice(2, 40).reduce((a, b) => a + b, 0) / (38 * 255);
+  outS += (Math.min(out * 2.2, 1) - outS) * 0.25;
+  const breathe = (Math.sin(now / 650) + 1) / 2;
+  const r = r0 * (st === "listening" ? 1 + 0.05 * breathe + 0.22 * micS : st === "speaking" ? 1 + 0.08 * outS
+          : st === "oncall" ? 1 + 0.03 * breathe : 1);
+
+  const glow = g.createRadialGradient(c, c, r * 0.5, c, c, r * 2);
+  glow.addColorStop(0, `rgba(${tone},${st === "off" ? 0.1 : 0.32 + 0.2 * (st === "speaking" ? outS : micS)})`);
+  glow.addColorStop(1, `rgba(${tone},0)`);
+  g.fillStyle = glow; g.beginPath(); g.arc(c, c, r * 2, 0, 7); g.fill();
+
+  g.lineCap = "round";
+  if (st === "speaking") {            // radial waveform from the agent's audio
+    const n = 72;
+    for (let i = 0; i < n; i++) {
+      const k = i < n / 2 ? i : n - 1 - i, v = bins[3 + k] / 255;
+      const a = (i / n) * Math.PI * 2 - Math.PI / 2, r1 = r * 1.12, r2 = r1 + 4 + v * r * 0.7;
+      g.strokeStyle = `rgba(${tone},${0.35 + 0.65 * v})`; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(c + Math.cos(a) * r1, c + Math.sin(a) * r1); g.lineTo(c + Math.cos(a) * r2, c + Math.sin(a) * r2); g.stroke();
+    }
+  } else if (st === "calling" || st === "oncall") {   // ripples going out
+    for (let k = 0; k < 3; k++) {
+      const p = (now / (st === "calling" ? 1300 : 2200) + k / 3) % 1;
+      g.strokeStyle = `rgba(${tone},${(1 - p) * 0.55})`; g.lineWidth = 2;
+      g.beginPath(); g.arc(c, c, r * (1.05 + p * 0.95), 0, 7); g.stroke();
+    }
+  } else if (st === "off") {          // a quiet marigold ring: tap here to start
+    g.strokeStyle = `rgba(255,176,32,${0.3 + 0.2 * breathe})`; g.lineWidth = 2;
+    g.beginPath(); g.arc(c, c, r * 1.12, 0, 7); g.stroke();
+  } else if (st === "listening") {    // a thin ring that swells with the rider's voice
+    g.strokeStyle = `rgba(${tone},${0.25 + 0.6 * micS})`; g.lineWidth = 2;
+    g.beginPath(); g.arc(c, c, r * (1.14 + 0.1 * micS), 0, 7); g.stroke();
+  }
+
+  const core = g.createRadialGradient(c - r * 0.35, c - r * 0.4, r * 0.1, c, c, r);
+  core.addColorStop(0, CORE[st][0]); core.addColorStop(1, CORE[st][1]);
+  g.fillStyle = core; g.beginPath(); g.arc(c, c, r, 0, 7); g.fill();
+}
+requestAnimationFrame(draw);
 </script>
 </body>
 </html>
