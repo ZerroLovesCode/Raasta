@@ -105,7 +105,7 @@ $("start").onclick = async () => {
   } catch (e) { $("status").textContent = "Could not start: " + e.message; }
 };
 
-fetch("/api/state").then((r) => r.json()).then((s) => renderOrder(s.next));
+fetch("/api/state" + location.search).then((r) => r.json()).then((s) => renderOrder(s.next));
 </script>
 </body>
 </html>

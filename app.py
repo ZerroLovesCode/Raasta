@@ -3,10 +3,12 @@ import asyncio
 import json
 import logging
 import os
+import secrets
 from contextlib import asynccontextmanager
+from urllib.parse import parse_qs
 
 from fastapi import FastAPI, WebSocket
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from google import genai
 from google.genai import types
@@ -18,7 +20,37 @@ log = logging.getLogger("uvicorn.error")
 MODEL = os.environ.get("LIVE_MODEL", "gemini-3.8-live")
 client = genai.Client()  # Vertex AI via ADC: reads GOOGLE_GENAI_USE_VERTEXAI / _CLOUD_PROJECT / _CLOUD_LOCATION
 
+# Shared-link access: every page, API call and WebSocket must carry ?k=<ACCESS_TOKEN>. Unset locally = no check;
+# on Cloud Run (K_SERVICE is set there) a missing token is a startup error, so the service can never be left open.
+TOKEN = os.environ.get("ACCESS_TOKEN", "")
+if os.environ.get("K_SERVICE") and not TOKEN:
+    raise RuntimeError("ACCESS_TOKEN must be set on Cloud Run")
+DENIED = ("<!doctype html><meta name=viewport content='width=device-width'><title>Raasta</title>"
+          "<body style='font-family:system-ui;padding:24px'><h1>Access link required</h1>"
+          "<p>Open Raasta with the full link you were given (it ends in <code>?k=…</code>).</p>")
+
+
+class RequireToken:
+    """ASGI middleware, so the same check covers HTTP routes and WebSockets. Static JS/CSS is public (no data)."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if TOKEN and scope["type"] in ("http", "websocket") and not scope["path"].startswith("/static/"):
+            k = parse_qs(scope["query_string"].decode()).get("k", [""])[0]
+            if not secrets.compare_digest(k.encode(), TOKEN.encode()):  # constant time: no guessing by timing
+                if scope["type"] == "websocket":
+                    await receive()  # the websocket.connect message
+                    await send({"type": "websocket.close", "code": 1008})  # handshake refused (403)
+                else:
+                    await HTMLResponse(DENIED, status_code=403)(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
 app = FastAPI()
+app.add_middleware(RequireToken)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 KEYS = {"1": "English", "2": "Hindi"}  # the customer's keypad menu; any other language is just spoken
@@ -214,6 +246,11 @@ async def customer_ws(ws: WebSocket):
             await tell_rider(f"[CALL UPDATE] The call for order #{tools.call['order_id']} ended without directions. "
                              f"Tell the rider in ONE short Hindi line.")
         tools.call["status"] = "ended"
+
+
+@app.get("/")
+def home_page():
+    return FileResponse("static/index.html")
 
 
 @app.get("/rider")

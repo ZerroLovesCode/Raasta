@@ -1,7 +1,7 @@
 // Shared by the rider and customer pages: mic → server, server audio → speakers, per-turn latency.
 // on.event(ev) gets every JSON event; on.latency(ms) fires on the first audio chunk of each reply.
 async function startVoice(path, on) {
-  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}`);
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}${location.search}`);
   ws.binaryType = "arraybuffer";
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error("WebSocket failed")); });
 

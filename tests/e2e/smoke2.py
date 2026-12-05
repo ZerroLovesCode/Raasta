@@ -11,8 +11,11 @@ import asyncio, json, re, sys, tempfile
 from array import array
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from google import genai
 from google.genai import types
 import app, tools
+
+TTS = genai.Client(location="us-central1")  # test-only: the TTS model isn't served in asia-south1
 
 tools.DB = Path(tempfile.mkdtemp()) / "db.json"  # never touch the real demo data
 MALAYALAM, DEVANAGARI = re.compile(r"[ഀ-ൿ]"), re.compile(r"[ऀ-ॿ]")
@@ -23,7 +26,7 @@ SAYS = ["ഹലോ, ഞാൻ വീട്ടിലുണ്ട്.",  # "Hello,
 
 def tts_16k(text):
     """Malayalam speech from Gemini TTS (24 kHz PCM), resampled to the 16 kHz the bridge expects."""
-    r = app.client.models.generate_content(model="gemini-2.5-flash-tts", contents=text, config=types.GenerateContentConfig(
+    r = TTS.models.generate_content(model="gemini-2.5-flash-tts", contents=text, config=types.GenerateContentConfig(
         response_modalities=["AUDIO"], speech_config=types.SpeechConfig(
             voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name="Kore")))))
     src = array("h"); src.frombytes(r.candidates[0].content.parts[0].inline_data.data)

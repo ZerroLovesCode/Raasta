@@ -53,3 +53,19 @@ def test_approval_waits_while_rider_is_offline():
     ap = tools.request_approval("4835", "unreachable")
     assert "error" in asyncio.run(app.approve({"approval_id": ap["approval_id"], "option": "reattempt"}))
     assert tools.db["approvals"][-1]["status"] == "pending"  # nobody could act on it, so it stays open
+
+
+def test_access_token_guards_pages_api_and_websockets(monkeypatch):
+    from fastapi.testclient import TestClient
+    from starlette.websockets import WebSocketDisconnect
+    monkeypatch.setattr(app, "TOKEN", "s3cret")
+    c = TestClient(app.app)
+    for path in ("/", "/rider", "/api/state", "/api/state?k=wrong"):
+        r = c.get(path)
+        assert r.status_code == 403 and "Access link required" in r.text, path
+    assert c.post("/api/reset").status_code == 403
+    assert c.get("/api/state?k=s3cret").status_code == 200
+    assert c.get("/static/audio.js").status_code == 200  # code only, no data
+    with pytest.raises(WebSocketDisconnect):
+        with c.websocket_connect("/ws/rider?k=wrong") as ws:
+            ws.receive_json()

@@ -88,7 +88,7 @@ $("answer").onclick = async () => {
   catch (e) { $("status").textContent = "Could not answer: " + e.message; inCall = false; }
 };
 $("hangup").onclick = () => voice?.stop();
-$("decline").onclick = () => { $("ringing").hidden = true; $("status").textContent = "Missed call"; fetch("/api/decline", { method: "POST" }); };
+$("decline").onclick = () => { $("ringing").hidden = true; $("status").textContent = "Missed call"; fetch("/api/decline" + location.search, { method: "POST" }); };
 $("keypad").onclick = (e) => {
   const digit = e.target.closest("button")?.dataset.digit;
   if (digit) { voice?.send({ type: "key", digit }); addLine("sys", `pressed ${digit}`); }
@@ -97,7 +97,7 @@ $("keypad").onclick = (e) => {
 // shortcut: polls for an incoming call every second; switch to a server push if the ring delay shows in the demo.
 setInterval(async () => {
   if (inCall) return;
-  const { call, messages } = await (await fetch("/api/state")).json();
+  const { call, messages } = await (await fetch("/api/state" + location.search)).json();
   const ringing = call?.status === "ringing";
   $("ringing").hidden = !ringing;
   if (ringing) $("status").textContent = `📞 Incoming call · Raasta · order #${call.order_id}`;
