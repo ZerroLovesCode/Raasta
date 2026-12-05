@@ -49,18 +49,21 @@ Tests: `uv run pytest` (no cloud needed). End-to-end checks against Vertex, run 
 
 Pages, API calls and WebSockets all require `?k=<ACCESS_TOKEN>`. The service refuses to start on Cloud Run without one.
 
+One-time setup: the APIs, and two service accounts. `raasta-run` runs the app and can only call Vertex AI;
+`raasta-build` builds the container from source (the default compute account may lack build permissions).
+
 ```sh
-PROJECT=your-project-id REGION=asia-south1 SA=raasta-run@$PROJECT.iam.gserviceaccount.com
+PROJECT=your-project-id
 gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com aiplatform.googleapis.com
 gcloud iam service-accounts create raasta-run --display-name "Raasta Cloud Run"
-gcloud projects add-iam-policy-binding $PROJECT --member serviceAccount:$SA --role roles/aiplatform.user
-
-gcloud run deploy raasta --source . --region $REGION --service-account $SA --allow-unauthenticated \
-  --timeout=3600 --max-instances=1 --min-instances=1 --session-affinity \
-  --set-env-vars "GOOGLE_GENAI_USE_VERTEXAI=True,GOOGLE_CLOUD_PROJECT=$PROJECT,GOOGLE_CLOUD_LOCATION=$REGION,LIVE_MODEL=gemini-3.8-live,ACCESS_TOKEN=$(python3 -c 'import secrets; print(secrets.token_urlsafe(16))')"
+gcloud projects add-iam-policy-binding $PROJECT --member serviceAccount:raasta-run@$PROJECT.iam.gserviceaccount.com --role roles/aiplatform.user
+gcloud iam service-accounts create raasta-build --display-name "Raasta Cloud Build"
+gcloud projects add-iam-policy-binding $PROJECT --member serviceAccount:raasta-build@$PROJECT.iam.gserviceaccount.com --role roles/run.builder
 ```
+
+Then deploy, and again after every change: `PROJECT=$PROJECT ./deploy.sh`. It prints the access link and keeps the
+existing token on redeploys. New role grants can take a few minutes to apply; if the first build fails with a
+`storage.objects.get` error, wait and rerun.
 
 Why these flags: the WebSockets need the 60-minute timeout; call state lives in one process's memory, so exactly one
 instance; `--min-instances=1` keeps that instance (and the demo data) alive between visits.
-Get the link back later with
-`gcloud run services describe raasta --region $REGION --format 'value(status.url,spec.template.spec.containers[0].env)'`.
