@@ -3,30 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B0D12">
+<meta name="theme-color" content="#17191D">
 <title>Raasta</title>
 <link rel="stylesheet" href="/static/brand.css">
 <style>
-  body { background: radial-gradient(1100px 520px at 70% -10%, #2A1E12, var(--ink) 70%); min-height: 100vh; }
+  body { min-height: 100vh; }
   .wrap { max-width: 680px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 18px 48px; }
-  h1 { margin: 44px 0 0; font-size: clamp(32px, 7vw, 48px); line-height: 1.04; letter-spacing: -.035em; font-weight: 800; }
-  h1 em { font-style: normal; color: var(--marigold); }
+  h1 { margin: 44px 0 0; font: 700 clamp(40px, 9vw, 64px)/0.98 var(--display); letter-spacing: .005em; max-width: 17ch; }
   .lede { margin: 14px 0 0; color: var(--muted); font-size: 17px; max-width: 560px; }
   .go { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 10px; margin: 30px 0 34px; }
-  .go a { display: grid; gap: 2px; text-decoration: none; color: var(--text); border-radius: 16px; padding: 14px;
-          background: var(--ink-2); border: 1px solid var(--line); font-weight: 700; font-size: 17px; }
+  .go a { display: grid; gap: 2px; text-decoration: none; color: var(--text); border-radius: 10px; padding: 14px;
+          background: var(--ink-2); font: 600 22px/1.1 var(--display); }
+  .go a small { font-family: var(--font); }
   .go a small { font-weight: 400; font-size: 13px; color: var(--muted); }
   .go a.demo { background: var(--marigold); border-color: var(--marigold); color: var(--ink); }
   .go a.demo small { color: #0B0D12B0; }
-  h2 { margin: 0 0 14px; font-size: 13px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  h2 { margin: 0 0 14px; font-size: 18px; font-weight: 600; }
   ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; counter-reset: step; }
   li { counter-increment: step; display: grid; grid-template-columns: 30px 1fr; gap: 12px; line-height: 1.5; color: #D9D6CF; }
-  li::before { content: counter(step); width: 30px; height: 30px; border-radius: 50%; background: var(--ink-3); color: var(--marigold);
-               display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+  li::before { content: counter(step); width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--marigold);
+               color: var(--marigold); display: grid; place-items: center; font: 600 16px/1 var(--display); }
   li b { color: var(--text); }
   q { quotes: none; font-weight: 600; color: var(--marigold); }
   .reset { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 34px; padding-top: 22px; border-top: 1px solid var(--line); }
-  #reset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; background: var(--ink-2); font-weight: 600; }
+  #reset { border: 0; border-radius: 8px; padding: 10px 16px; background: var(--ink-3); font-weight: 600; }
   #resetMsg { color: var(--go); font-weight: 600; }
   @media (max-width: 560px) { .go { grid-template-columns: repeat(3, 1fr); } .go a.demo { grid-column: 1 / -1; }
     .go a { padding: 12px; font-size: 16px; } }
@@ -35,7 +35,7 @@
 <body>
 <div class="wrap">
   <span class="wordmark"><i></i>Raasta</span>
-  <h1>Hands-free voice copilot for <em>delivery riders</em>.</h1>
+  <h1>Hands-free voice copilot for delivery riders</h1>
   <p class="lede">The rider says one short Hindi command. Raasta phones the customer in their own language, gets the gate
     and floor, checks the fleet rules, and reads back one line.</p>
 

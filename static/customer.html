@@ -3,20 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B0D12">
+<meta name="theme-color" content="#17191D">
 <title>Raasta · Customer phone</title>
 <link rel="stylesheet" href="/static/brand.css">
 <style>
   .device { color: #fff; text-align: center; align-items: center;
             padding: max(18px, env(safe-area-inset-top)) 22px max(26px, env(safe-area-inset-bottom));
-            background: radial-gradient(90% 55% at 50% 18%, #5A1A28 0%, #2A0F18 45%, #0B0D12 100%); }
-  .device:has(#ringing:not([hidden])) { background: radial-gradient(90% 55% at 50% 18%, #8A3A12 0%, #3A1410 48%, #0B0D12 100%); }
+            background: linear-gradient(180deg, #4A1621 0%, #2A1218 42%, var(--ink) 100%); } /* dusk: maroon into asphalt */
+  .device:has(#ringing:not([hidden])) { background: linear-gradient(180deg, #7A3A10 0%, #3A1C12 45%, var(--ink) 100%); }
+  @media (min-width: 720px) { body.app { background: var(--ink-2); } }
   @media (min-width: 720px) { .device { padding-top: 46px; } }
 
   /* WhatsApp arrives as a notification banner */
   #waCard { width: 100%; text-align: left; background: #FFFFFF1A; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
             border-radius: 18px; padding: 10px 12px; margin-bottom: 4px; }
-  #waCard .app { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #FFFFFFB0; margin-bottom: 4px; }
+  #waCard .app { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #FFFFFFB0; margin-bottom: 4px; }
+  #waCard .app span { margin-left: auto; }
   #waCard .app b { width: 16px; height: 16px; border-radius: 4px; background: #25D366; }
   .wa { font-size: 14px; line-height: 1.35; }
   .wa + .wa { margin-top: 6px; }
@@ -25,26 +27,25 @@
   .top { margin-top: 7vh; display: grid; justify-items: center; gap: 6px; }
   @media (min-width: 720px) { .top { margin-top: 48px; } }
   .avatar { position: relative; width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center;
-            font-size: 50px; font-weight: 800; color: var(--ink); margin-bottom: 10px;
-            background: linear-gradient(145deg, #FFD27A, var(--saffron)); box-shadow: 0 10px 40px #FF8A0055; }
+            font: 700 58px/1 var(--display); color: var(--ink); margin-bottom: 10px; background: var(--marigold); }
   .device:has(#ringing:not([hidden])) .avatar::before,
   .device:has(#ringing:not([hidden])) .avatar::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
-            border: 2px solid #FFB020; animation: ripple 1.8s ease-out infinite; }
+            border: 2px solid var(--marigold); animation: ripple 1.8s ease-out infinite; }
   .device:has(#ringing:not([hidden])) .avatar::after { animation-delay: .9s; }
   @keyframes ripple { from { transform: scale(1); opacity: .8; } to { transform: scale(1.9); opacity: 0; } }
-  .caller { font-size: 30px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
-  .caller small { display: block; font-size: 16px; font-weight: 400; color: #FFFFFFB0; letter-spacing: 0; margin-top: 4px; }
+  .caller { font: 600 36px/1.05 var(--display); letter-spacing: .01em; }
+  .caller small { display: block; font: 400 17px var(--font); color: #FFFFFFB0; margin-top: 6px; }
   #status { color: #FFFFFFD0; font-size: 16px; min-height: 1.4em; margin-top: 4px; }
-  #timer { font-size: 18px; font-variant-numeric: tabular-nums; color: var(--marigold); font-weight: 600; }
+  #timer { font: 600 22px var(--display); font-variant-numeric: tabular-nums; color: var(--marigold); }
   .spacer { flex: 1; min-height: 16px; }
 
   /* Dialer keypad: frosted round keys */
   #keypad .keys { display: flex; justify-content: center; gap: 30px; }
   #keypad button { width: 82px; height: 82px; border-radius: 50%; padding: 0; border: 0; background: #FFFFFF1F;
                    backdrop-filter: blur(10px); display: grid; place-content: center; line-height: 1.1; font-size: 12px;
-                   color: #FFFFFFB8; letter-spacing: .04em; }
+                   color: #FFFFFFB8; }
   #keypad button:active { background: #FFFFFF40; }
-  #keypad button b { font-size: 36px; font-weight: 400; color: #fff; }
+  #keypad button b { font: 500 38px/1 var(--display); color: #fff; }
   #keypad .hint { color: #FFFFFFB0; font-size: 15px; margin-top: 16px; }
 
   /* Live captions of the call */
@@ -55,8 +56,8 @@
   /* Round call buttons with a label under the circle */
   .act { background: none; border: 0; display: grid; justify-items: center; gap: 8px; font-size: 14px; padding: 0; color: #fff; }
   .act .dot { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; }
-  .act.green .dot { background: var(--go); box-shadow: 0 8px 30px #2BD46F55; }
-  .act.red .dot { background: var(--stop); box-shadow: 0 8px 30px #F0443A55; }
+  .act.green .dot { background: var(--go); }
+  .act.red .dot { background: var(--stop); }
   .act.red .dot svg { transform: rotate(135deg); }
   #ringing { display: flex; justify-content: space-between; width: 100%; max-width: 290px; }
   #answer .dot { animation: nudge 1.4s ease-in-out infinite; }
@@ -65,7 +66,7 @@
 </head>
 <body class="app">
 <div class="device" id="phone">
-  <section id="waCard" hidden><div class="app"><b></b>WhatsApp · now</div><div id="wa"></div></section>
+  <section id="waCard" hidden><div class="app"><b></b>WhatsApp<span>now</span></div><div id="wa"></div></section>
 
   <div class="top">
     <div class="avatar" aria-hidden="true">R</div>
@@ -76,7 +77,7 @@
   <div class="spacer"></div>
   <div id="keypad" hidden>
     <div class="keys">
-      <button data-digit="1" aria-label="1, English"><b>1</b>ENGLISH</button>
+      <button data-digit="1" aria-label="1, English"><b>1</b>English</button>
       <button data-digit="2" aria-label="2, Hindi"><b>2</b>हिंदी</button>
     </div>
     <div class="hint">…or speak any language</div>
@@ -147,7 +148,7 @@ setInterval(async () => {
   const { call, messages } = await (await fetch("/api/state" + location.search)).json();
   const ringing = call?.status === "ringing";
   $("ringing").hidden = !ringing;
-  if (ringing) $("status").textContent = `Incoming call · order #${call.order_id}`;
+  if (ringing) $("status").textContent = `Incoming call about order #${call.order_id}`;
   else if ($("status").textContent.startsWith("Incoming call")) $("status").textContent = "Missed call";
   $("waCard").hidden = !messages.length;
   $("wa").replaceChildren(...messages.slice(-2).map((m) => {
