@@ -201,7 +201,7 @@ CUSTOMER_TOOLS = [{"function_declarations": [
         "description": "Save the customer's delivery instructions and pass them to the rider. Call it as soon as you "
                        "know whether they are available and their directions. Write values in short English.",
         "parameters": {"type": "OBJECT", "properties": {
-            "language": {"type": "STRING", "description": "Language the customer chose: en, kn or hi."},
+            "language": {"type": "STRING", "description": "Language code the customer chose or spoke, e.g. en, hi, kn, ta, ml."},
             "available": {"type": "BOOLEAN", "description": "Can the customer receive the order now?"},
             "gate": {"type": "STRING", "description": "e.g. Gate 2"},
             "landmark": {"type": "STRING", "description": "e.g. blue building, opposite the temple"},

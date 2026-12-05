@@ -15,9 +15,13 @@
   button { font: inherit; border: 0; border-radius: 12px; padding: 14px; cursor: pointer; }
   #answer { background: #188038; color: #fff; font-size: 20px; animation: ring 1s infinite; }
   @keyframes ring { 50% { box-shadow: 0 0 0 10px #18803822; } }
-  #keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  #keypad button { background: #e8eaed; font-size: 18px; }
-  #keypad button b { display: block; font-size: 26px; }
+  /* phone dialer look: round keys, big digit, small label under it */
+  #keypad .keys { display: flex; justify-content: center; gap: 32px; }
+  #keypad button { width: 78px; height: 78px; border-radius: 50%; padding: 0; background: #e8eaed;
+                   display: grid; place-content: center; line-height: 1.15; font-size: 12px; color: #3c4043; }
+  #keypad button:active { background: #d2d5d9; }
+  #keypad button b { font-size: 32px; font-weight: 400; color: #1b1f24; }
+  #keypad .hint { text-align: center; color: #667; font-size: 14px; margin-top: 10px; }
   #hangup, #decline { background: #d93025; color: #fff; }
   #ringing { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
   .wa { background: #dcf8c6; border-radius: 10px; padding: 8px 10px; font-size: 14px; }
@@ -34,9 +38,11 @@
     <div id="status" aria-live="polite">Waiting for a call…</div>
     <div id="ringing" hidden><button id="answer">📞 Answer</button><button id="decline">Decline</button></div>
     <div id="keypad" hidden>
-      <button data-digit="1"><b>1</b>English</button>
-      <button data-digit="2"><b>2</b>ಕನ್ನಡ</button>
-      <button data-digit="3"><b>3</b>हिंदी</button>
+      <div class="keys">
+        <button data-digit="1" aria-label="1, English"><b>1</b>English</button>
+        <button data-digit="2" aria-label="2, Hindi"><b>2</b>हिंदी</button>
+      </div>
+      <div class="hint">…or speak any language</div>
     </div>
     <button id="hangup" hidden>Hang up</button>
   </section>

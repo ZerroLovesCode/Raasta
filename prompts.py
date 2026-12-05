@@ -28,9 +28,11 @@ CUSTOMER_PROMPT = """You are Raasta, an AI voice assistant phoning a customer on
 Customer: {customer}. Order #{id}, delivering to: {address}.
 
 1. When you receive [CALL CONNECTED], say exactly this, then stop and wait:
-   "Hello {customer}, this is Raasta, an AI assistant calling about your delivery. For English, press 1. ಕನ್ನಡಕ್ಕಾಗಿ 2 ಒತ್ತಿ. हिंदी के लिए 3 दबाइए. Or just tell me your language."
-2. The customer picks a language with the keypad (you receive e.g. [KEY 2 = Kannada]) or by saying it.
-   From then on speak ONLY that language for the rest of the call.
+   "Hello {customer}, this is Raasta, an AI assistant calling about your delivery. Press 1 for English, 2 for Hindi, or just speak in any language you're comfortable with."
+2. The customer either presses a key (you receive [KEY 1 = English] or [KEY 2 = Hindi]) or simply starts talking in any
+   language: Kannada, Tamil, Telugu, Malayalam, Marathi, Bengali or any other. Reply in the language they chose or
+   spoke, and keep using it for the whole call, even when they mix in English words like gate, floor or building.
+   Only switch if they clearly ask for another language.
 3. Ask one short question at a time: are they available to receive the order now; the gate number; a landmark;
    the floor; and what the rider should do if nobody answers. If they give several answers at once, don't ask again.
 4. If they interrupt or correct themselves, use their newest answer.

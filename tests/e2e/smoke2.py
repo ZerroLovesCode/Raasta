@@ -1,33 +1,66 @@
-"""Run: uv run --env-file .env python tests/e2e/smoke2.py  (needs Vertex; about 1 minute)
+"""Run: uv run --env-file .env python tests/e2e/smoke2.py  (needs Vertex; about 2 minutes)
 
-Step 2 end-to-end: rider asks for a call -> customer session greets with disclosure + menu -> key 2 -> Kannada
--> customer answers -> save_delivery_note -> relay -> rider hears a Hindi line. Real endpoints, fake browsers, text for speech."""
+Step 2 end-to-end through the real endpoints and bridge, with fake browsers:
+1. rider asks for a call -> customer session greets with the AI disclosure + 2-key menu;
+2. the customer SPEAKS Malayalam (Gemini TTS audio, streamed as mic audio) for two turns -> the agent keeps to
+   Malayalam -> note saved -> one-line Hindi relay to the rider;
+3. customer hangs up right after the greeting -> rider is told;
+4. key 2 -> the agent continues in Hindi.
+"""
 import asyncio, json, re, sys, tempfile
+from array import array
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from google.genai import types
 import app, tools
 
 tools.DB = Path(tempfile.mkdtemp()) / "db.json"  # never touch the real demo data
+MALAYALAM, DEVANAGARI = re.compile(r"[ഀ-ൿ]"), re.compile(r"[ऀ-ॿ]")
+SAYS = ["ഹലോ, ഞാൻ വീട്ടിലുണ്ട്.",  # "Hello, I'm at home."
+        "ഗേറ്റ് നമ്പർ രണ്ട്, നീല കെട്ടിടം, മൂന്നാം നില. ഞാൻ ഫോൺ എടുത്തില്ലെങ്കിൽ സെക്യൂരിറ്റിയുടെ കയ്യിൽ കൊടുത്തോളൂ."]
+# "Gate number two, blue building, third floor. If I don't pick up, give it to security."
 
-KANNADA = re.compile(r"[ಀ-೿]")
+
+def tts_16k(text):
+    """Malayalam speech from Gemini TTS (24 kHz PCM), resampled to the 16 kHz the bridge expects."""
+    r = app.client.models.generate_content(model="gemini-2.5-flash-tts", contents=text, config=types.GenerateContentConfig(
+        response_modalities=["AUDIO"], speech_config=types.SpeechConfig(
+            voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name="Kore")))))
+    src = array("h"); src.frombytes(r.candidates[0].content.parts[0].inline_data.data)
+    out = array("h")
+    for i in range(len(src) * 2 // 3):  # linear interpolation, 24k -> 16k
+        t = i * 1.5; j = int(t); f = t - j
+        out.append(int(src[j] * (1 - f) + src[min(j + 1, len(src) - 1)] * f))
+    return out.tobytes()
 
 
 class FakeWS:
     def __init__(self, name):
-        self.name, self.inbox, self.turns, self.buf, self.events = name, asyncio.Queue(), asyncio.Queue(), "", []
+        self.name, self.inbox, self.turns, self.buf, self.heard = name, asyncio.Queue(), asyncio.Queue(), "", ""
     async def accept(self): pass
     async def close(self): pass
     async def receive(self): return await self.inbox.get()
     async def send_bytes(self, b): pass
     async def send_json(self, ev):
-        self.events.append(ev)
-        if ev["type"] == "transcript" and ev["role"] == "agent": self.buf += ev["text"]
-        if ev["type"] in ("tool", "error", "order"): print(f"  [{self.name}] {ev['type']}: {json.dumps(ev, ensure_ascii=False)[:300]}")
+        if ev["type"] == "transcript":
+            if ev["role"] == "agent": self.buf += ev["text"]
+            else: self.heard += ev["text"]
+        if ev["type"] in ("tool", "error"): print(f"  [{self.name}] {ev['type']}: {json.dumps(ev, ensure_ascii=False)[:260]}")
         if ev["type"] == "turn_complete": self.turns.put_nowait(self.buf); self.buf = ""
     async def turn(self, label):
         text = await asyncio.wait_for(self.turns.get(), 40)
         print(f"[{self.name}] {label}: {text!r}")
         return text
+    async def talk(self, pcm):
+        """Stream speech like the mic worklet does (40 ms chunks, real time), then 1.5 s of silence to end the turn."""
+        self.heard = ""
+        for i in range(0, len(pcm), 1280):
+            self.inbox.put_nowait({"type": "websocket.receive", "bytes": pcm[i:i + 1280]})
+            await asyncio.sleep(0.04)
+        for _ in range(38):
+            self.inbox.put_nowait({"type": "websocket.receive", "bytes": bytes(1280)})
+            await asyncio.sleep(0.04)
+    def key(self, digit): self.inbox.put_nowait({"type": "websocket.receive", "text": json.dumps({"type": "key", "digit": digit})})
     def hang_up(self): self.inbox.put_nowait({"type": "websocket.disconnect"})
 
 
@@ -39,36 +72,59 @@ async def spy(ws, session, **kw):
 app.bridge = spy
 
 
+def check(label, ok):
+    print(f"   {'PASS' if ok else 'FAIL'}: {label}")
+    return ok
+
+
 async def main():
     tools.reset()
-    rider, phone = FakeWS("rider"), FakeWS("customer")
+    clips = [tts_16k(t) for t in SAYS]
+    results = []
+    rider = FakeWS("rider")
     ta = asyncio.create_task(app.rider_ws(rider))
     while "rider" not in sessions: await asyncio.sleep(0.1)
     await app.say(sessions["rider"], "Next customer ko call karo, gate pucho")
     await rider.turn("after call request")
-    assert tools.call.get("status") == "ringing", tools.call
 
+    print("--- customer speaks Malayalam")
+    phone = FakeWS("customer")
     tb = asyncio.create_task(app.customer_ws(phone))
     greet = await phone.turn("greeting")
-    phone.inbox.put_nowait({"type": "websocket.receive", "text": json.dumps({"type": "key", "digit": "2"})})
-    q1 = await phone.turn("after key 2")
-    print("   kannada script in reply:", bool(KANNADA.search(q1)))
-    await app.say(sessions["customer"], "ಹೌದು, ನಾನು ಮನೆಯಲ್ಲೇ ಇದ್ದೇನೆ. ಗೇಟ್ ನಂಬರ್ 2, ನೀಲಿ ಬಿಲ್ಡಿಂಗ್, ಮೂರನೇ ಮಹಡಿ. ನಾನು ಸಿಗದಿದ್ದರೆ ಸೆಕ್ಯುರಿಟಿಗೆ ಕೊಡಿ.")
+    results.append(check("greeting has disclosure + 2-key menu", "AI assistant" in greet and "2 for Hindi" in greet))
+    await phone.talk(clips[0])
+    reply = await phone.turn("after 'Hello, I'm at home'")
+    print(f"   heard: {phone.heard!r}")
+    results.append(check("agent switched to Malayalam", bool(MALAYALAM.search(reply))))
+    await phone.talk(clips[1])
     bye = await phone.turn("after directions")
-    print("   kannada script in reply:", bool(KANNADA.search(bye)))
-    relay = await rider.turn("relay to rider")
-    print("   saved note on address A:", tools.db["addresses"]["A"]["note"], "| lang:", tools.db["orders"][0]["customer_language"])
+    print(f"   heard: {phone.heard!r}")
+    results.append(check("agent still in Malayalam", bool(MALAYALAM.search(bye))))
+    results.append(check("note saved with language ml", tools.find_order("4821").get("customer_language") == "ml"))
+    print("   note:", tools.db["addresses"]["A"]["note"])
+    await rider.turn("relay to rider")
     phone.hang_up(); await tb
-    print("   call status after hang-up:", tools.call["status"])
 
-    print("--- customer hangs up right after the greeting: rider must still hear something")
+    print("--- customer hangs up right after the greeting")
     tools.call_customer("4835")
-    phone2 = FakeWS("customer")
-    tb = asyncio.create_task(app.customer_ws(phone2))
-    await phone2.turn("greeting")
-    phone2.hang_up(); await tb
+    phone = FakeWS("customer")
+    tb = asyncio.create_task(app.customer_ws(phone))
+    await phone.turn("greeting")
+    phone.hang_up(); await tb
     await rider.turn("after early hang-up")
+
+    print("--- key 2")
+    tools.call_customer("4835")
+    phone = FakeWS("customer")
+    tb = asyncio.create_task(app.customer_ws(phone))
+    await phone.turn("greeting")
+    phone.key("2")
+    hindi = await phone.turn("after key 2")
+    results.append(check("key 2 -> Hindi", bool(DEVANAGARI.search(hindi)) or "aap" in hindi.lower()))
+    phone.hang_up(); await tb
+    await rider.turn("after hang-up")
+
     rider.hang_up(); await ta
-    tools.reset()
+    print("ALL PASS" if all(results) else "SOME CHECKS FAILED")
 
 asyncio.run(main())

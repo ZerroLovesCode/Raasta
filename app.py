@@ -21,7 +21,7 @@ client = genai.Client()  # Vertex AI via ADC: reads GOOGLE_GENAI_USE_VERTEXAI / 
 app = FastAPI()
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
-KEYS = {"1": "English", "2": "Kannada", "3": "Hindi"}  # the customer's language menu
+KEYS = {"1": "English", "2": "Hindi"}  # the customer's keypad menu; any other language is just spoken
 RING_S, RETRY_S = 15, 10  # no answer after 15 s -> WhatsApp -> retry after 10 s (about 2 min in production)
 rider = {}  # the rider's open browser socket + Live session, so customer updates can be relayed into it
 watcher = None  # the running no-answer timer for the current call

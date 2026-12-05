@@ -46,8 +46,8 @@ Your choices: Vertex AI with Application Default Credentials (no API key; projec
 1. The rider says "Next customer ko call karo, gate pucho". Session A calls `call_customer(order_id)`.
    - The server marks the call `ringing` and returns `{"status":"ringing"}` to A, which says one Hindi line ("Priya ko call kar raha hoon"). The `/customer` page polls `/api/state` each second and shows Answer.
    - If the phone page is not connected, A gets `{"status":"unreachable"}` instead.
-2. The customer taps Answer. The server opens session B with no fixed language code and a system prompt carrying the order context, the questions to ask, and the AI disclosure. It then sends "Call connected, greet now", and B speaks the menu: "Press 1 English, 2 ಕನ್ನಡ, 3 हिंदी, or say it".
-   - A button press is injected into B as text: "[customer pressed 2 = Kannada]".
+2. The customer taps Answer. The server opens session B with no fixed language code and a system prompt carrying the order context, the questions to ask, and the AI disclosure. It then sends "Call connected, greet now", and B speaks the menu: "Press 1 for English, 2 for Hindi, or just speak in any language you're comfortable with." (changed 5 Dec from a 3-key menu with Kannada on 2).
+   - A button press is injected into B as text: "[KEY 2 = Hindi]". Any other language (Kannada, Malayalam, …) is simply spoken, and B continues in it for the whole call.
    - A spoken choice works without extra code because the same session switches language. The chosen language is saved through `save_delivery_note(language=…)`.
 3. B collects availability, gate, landmark, floor and handover, then calls `save_delivery_note({...})`. The server:
    - saves the note on the order **and** on the address;
