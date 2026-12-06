@@ -3,3 +3,6 @@ data/
 .venv/
 __pycache__/
 *.db
+# Internal notes: kept locally, never published
+CLAUDE.md
+PROTOTYPE_FACTS.md

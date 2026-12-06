@@ -1,11 +1,9 @@
 # Raasta prototype plan
 
 ## Context
-The submission deadline is 6 Dec, two days from now. The project folder holds only CLAUDE.md and the deck PDF, so there is no code to reuse yet. Two deliverables after approval:
-1. **`PLAN.md`** in the repo: the architecture and build plan below, copied in close to verbatim.
-2. **Step 1 built and running**: the `/rider` page with the Hindi voice loop, the `get_order` tool and per-turn latency.
+The architecture and build plan for the prototype, written on 4 Dec 2026 before the code and updated as it was built.
 
-Your choices: Vertex AI with Application Default Credentials (no API key; project `<project-id>`, `us-central1`); no Gemini Enterprise access, so approvals live on `/ops` and Gemini Enterprise is presented as the production design; the customer side is tested in a second local Chrome tab and runs on a phone via the Cloud Run HTTPS URL once deployed.
+Decisions: Vertex AI with Application Default Credentials (no API key; first `us-central1`, later `asia-south1`); no Gemini Enterprise access, so approvals live on `/ops` and Gemini Enterprise is presented as the production design; the customer side is tested in a second local Chrome tab and runs on a phone via the Cloud Run HTTPS URL once deployed.
 
 ## Facts from the current Live API docs (aistudio.google.com/docs/live-api, read 4 Dec 2026)
 - **Model:** `gemini-4-live` is AI Studio only. On Vertex `us-central1` we use **`gemini-3.8-live`** (smoke-tested 5 Dec: `hi`, the VAD settings and `BLOCKING` are accepted; Hindi reply after a `get_order` call, about 1.3–1.5 s from a text prompt to the first audio). Fallback: `LIVE_MODEL=gemini-live-2.5-flash-native-audio`, which passes the same test. Leave thinking unset for the lowest latency.
@@ -143,7 +141,7 @@ Run with `uv run --env-file .env uvicorn app:app --reload`. uv loads the env fil
   - Play street noise from a second speaker and tune the VAD sensitivity and the latency noise floor.
   - Add a "Reset demo" button.
   - Show the latency average and phone touches = 0 on screen.
-  - Record the 1–2 minute video following the CLAUDE.md script.
+  - Record the 1–2 minute video following the demo script.
   - Cloud Run (next step; decided 5 Dec): reviewers need a public link, so **no IAP**.
     - A secret token from an env var, required as a query parameter on the page routes, both WebSockets and every `/api` endpoint.
     - `--timeout=3600` (WebSockets are cut at the 5 min default), `--max-instances=1` (call state and the rider session live in one process's memory), `--min-instances=1` (scaling to zero wipes `data/db.json`).
